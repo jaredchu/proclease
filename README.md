@@ -621,14 +621,13 @@ See [verification](https://github.com/jaredchu/proclease/blob/main/docs/verifica
 for completed checks and current limits.
 Bug reports and pull requests are welcome. Include your OS, ProcLease version,
 reproduction commands and observed lifecycle state when reporting a process issue.
-See [contributing and commit attribution](https://github.com/jaredchu/proclease/blob/main/CONTRIBUTING.md).
+See the [contributor guide](https://github.com/jaredchu/proclease/blob/main/CONTRIBUTING.md).
 
 ## Credits and license
 
 Created and maintained by [Jared Chu](https://github.com/jaredchu), with
 [OpenAI Codex](https://github.com/codex) and Claude contributing to the project.
 Codex led the initial implementation and documentation. Claude, through Claude
-Code, contributed independent review and validation. See the
-[contribution and attribution policy](https://github.com/jaredchu/proclease/blob/main/CONTRIBUTING.md#commit-attribution).
+Code, contributed independent review and validation.
 
 Released under the [MIT license](https://github.com/jaredchu/proclease/blob/v0.1.11/LICENSE).
