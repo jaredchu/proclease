@@ -1,45 +1,64 @@
 # ProcLease
 
-Put an explicit lifetime on development processes started by coding agents.
+ProcLease is an open-source CLI that gives local dev servers a time limit. Run
+your usual command through ProcLease, check its status and logs in a later
+terminal or agent session, and let ProcLease stop its process group when the
+lease expires. It includes an optional skill for coding agents.
 
-ProcLease is a Rust CLI and a portable skill for Codex and Claude Code. Start a
-foreground service with a deadline; inspect its status and bounded logs from later
-tool calls; explicitly extend it or let it expire. Reading logs never renews it.
+[Install](#install) · [Try your first lease](#try-your-first-lease) ·
+[Set up the agent skill](#install-the-skill) ·
+[Website](https://proclease.com/)
 
-![A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”](https://raw.githubusercontent.com/jaredchu/proclease/main/website/dist/assets/dev-server-timer-comic.jpg)
-
-**Status: public beta.** The v0.1.11 beta covers detached and foreground CLI
-operation on macOS arm64 and glibc Linux x86_64, plus the packaged skill for
-detached Vite previews in the tested macOS arm64 Codex CLI profile. Other
-architectures and agent profiles are experimental.
-[Beta verification and tested configurations](https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02)
-
-ProcLease is MIT-licensed. Install a prebuilt binary or [build with Cargo](#build).
-Domain: `proclease.com`; no hosted service is required.
-
-Source and issues: [jaredchu/proclease](https://github.com/jaredchu/proclease).
-Website: [proclease.com](https://proclease.com).
+**Public beta.** Start with the v0.1.11 CLI on macOS arm64 or glibc Linux x86_64.
+The verified agent workflow is detached Vite in Codex CLI on macOS arm64.
+Other targets and agent profiles are experimental. ProcLease is MIT-licensed
+and runs locally. [Tested configurations](https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02)
 
 ## Install
 
-The usage sections below describe current `main`, including unreleased behavior.
-For an installed binary, check [Version notes](#version-notes) to see which
-features and changes its release includes.
+You need `curl`, `tar`, and either `sha256sum` or `shasum`. The prebuilt
+installer runs as your user and verifies the archive checksum. It requires
+neither Rust nor sudo. Linux archives use glibc, and macOS archives require
+macOS 15 or later. The macOS binaries are ad hoc signed and await Developer ID
+signing and notarization.
 
-Download and review [the v0.1.11 installer](https://github.com/jaredchu/proclease/releases/download/v0.1.11/install.sh), then run:
+1. Download the installer and [review the script](https://github.com/jaredchu/proclease/blob/v0.1.11/install.sh).
+
+   ```sh
+   curl -fsSLo proclease-install.sh https://github.com/jaredchu/proclease/releases/download/v0.1.11/install.sh
+   ```
+
+2. Install the CLI and check that your shell can find it.
+
+   ```sh
+   sh proclease-install.sh &&
+     export PATH="$HOME/.local/bin:$PATH" &&
+     proclease --version
+   ```
+
+   Expect `proclease 0.1.11`. If a new terminal can't find the command, add
+   the `export PATH` line to your shell's startup file. The optional agent
+   skill can be installed [after the CLI](#install-the-skill).
+
+## Try your first lease
+
+You can try expiry without a dev project. Start a 30-second command with a
+five-second lease, then look for the same job ID with state `expired`.
 
 ```sh
-sh install.sh
-proclease --version
+proclease run --ttl 5s --task first-run -- sleep 30
+sleep 8
+proclease list --all
 ```
 
-It selects your macOS/Linux ARM64 or x64 archive, verifies its SHA-256 checksum,
-and installs to `~/.local/bin` without sudo or Rust. Add that directory to PATH
-if needed. For the verified macOS arm64 Codex route, run
-`sh install.sh --skills codex` and start a fresh Codex session. Use a
-`workspace-write` profile with local networking and write access to the selected
-registry. The installer also offers `--skills claude` and `--skills both` for
-experimental configurations. It preserves unrelated skill folders and symlinks.
+For your own dev server, run `proclease run --ttl 30m -- npm run dev` from
+its project directory. Copy the returned job ID to check
+`proclease logs JOB_ID --tail 20` or stop the server early with
+`proclease stop JOB_ID`. Status and log reads preserve the deadline.
+
+![A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”](https://raw.githubusercontent.com/jaredchu/proclease/main/website/dist/assets/dev-server-timer-comic.jpg)
+
+## Manual download
 
 For manual installation, download an archive from the
 [v0.1.11 public beta](https://github.com/jaredchu/proclease/releases/tag/v0.1.11),
@@ -82,6 +101,9 @@ Cargo installs only the `proclease` CLI. Set up the skill separately: see
 release archive for the skill folder.
 
 ## Use
+
+These examples follow current `main`. See [Version notes](#version-notes) for
+features in a specific release.
 
 ```sh
 cd your-project
@@ -408,9 +430,18 @@ running inside a Linux VM or container.
 
 ## Install the skill
 
-Browse the [ProcLease skill on skills.sh](https://www.skills.sh/jaredchu/proclease/proclease).
+For the verified macOS arm64 Codex workflow, run `sh proclease-install.sh
+--skills codex` from the folder where you downloaded the installer. Start a
+fresh Codex session and invoke `$proclease` in a project. The tested
+`workspace-write` profile allows local networking and writes to the selected
+registry. The installer preserves unrelated skill folders. If it reports that
+it preserved an existing skill, check which copy Codex loads before relying on
+the packaged version.
 
-The same [skill folder](https://github.com/jaredchu/proclease/blob/v0.1.11/skills/proclease/SKILL.md) works as an instruction-only
+The installer also offers `--skills claude` and `--skills both` for
+experimental configurations. Browse the [ProcLease skill on skills.sh](https://www.skills.sh/jaredchu/proclease/proclease).
+
+For a manual install, including after a Cargo install, the same [skill folder](https://github.com/jaredchu/proclease/blob/v0.1.11/skills/proclease/SKILL.md) works as an instruction-only
 skill in both hosts. With `proclease` on the executor's PATH, link the folder into
 each host you use:
 

@@ -21,8 +21,12 @@ function setFeedback(icon, text) {
 const checked = name => document.querySelector(`input[name="${name}"]:checked`).value;
 function updateCommand() {
   const agent = checked("agent");
-  command.textContent = "curl -fsSL https://proclease.com/install.sh | sh" +
-    (agent === "none" ? "" : " -s -- --skills " + agent);
+  const install = "sh proclease-install.sh" + (agent === "none" ? "" : " --skills " + agent);
+  command.textContent = [
+    install + " &&",
+    '  export PATH="$HOME/.local/bin:$PATH" &&',
+    "  proclease --version",
+  ].join("\n");
 }
 function updateDownload() {
   download.href = release + "proclease-v0.1.11-" + checked("platform") + ".tar.gz";
@@ -30,6 +34,9 @@ function updateDownload() {
 // Sync with any choice the browser restored before this script ran.
 updateCommand();
 updateDownload();
+document.querySelector(".install-tabs").hidden = false;
+document.querySelector("#agent").hidden = false;
+document.querySelector("#copy-install").hidden = false;
 document.querySelector("#agent").addEventListener("change", () => {
   updateCommand();
   setFeedback(null, "");
