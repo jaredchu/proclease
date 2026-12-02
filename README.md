@@ -1,7 +1,10 @@
 # ProcLease
 
-ProcLease is an open-source CLI that gives local dev servers a time limit. Run
-your usual command through ProcLease, check its status and logs in a later
+ProcLease is an open-source CLI that gives local dev servers a time limit.
+
+![A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”](https://raw.githubusercontent.com/jaredchu/proclease/main/website/dist/assets/dev-server-timer-comic.jpg)
+
+Run your usual command through ProcLease, check its status and logs in a later
 terminal or agent session, and let ProcLease stop its process group when the
 lease expires. It includes an optional skill for coding agents.
 
@@ -55,8 +58,6 @@ For your own dev server, run `proclease run --ttl 30m -- npm run dev` from
 its project directory. Copy the returned job ID to check
 `proclease logs JOB_ID --tail 20` or stop the server early with
 `proclease stop JOB_ID`. Status and log reads preserve the deadline.
-
-![A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”](https://raw.githubusercontent.com/jaredchu/proclease/main/website/dist/assets/dev-server-timer-comic.jpg)
 
 ## Manual download
 
