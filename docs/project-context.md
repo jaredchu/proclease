@@ -27,10 +27,9 @@ agents, including Vite and Next.js. [Usage and support](../README.md)
   [Foreground sessions](architecture.md#foreground-sessions)
 - The website deploys from validated, current `main` in the canonical
   repository. Binary and registry releases, domains, DNS and global skill
-  installation have separate approval. Contributor credit follows the commit
-  attribution policy. [Project rules](../AGENTS.md) ·
+  installation have separate approval. [Project rules](../AGENTS.md) ·
   [Website publication](../website/README.md#publish) ·
-  [Release procedure](releasing.md) · [Attribution](../CONTRIBUTING.md#commit-attribution)
+  [Release procedure](releasing.md)
 
 ## Current state and progress
 
