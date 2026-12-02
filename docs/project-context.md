@@ -36,15 +36,18 @@ agents, including Vite and Next.js. [Usage and support](../README.md)
 
 ```text
 Goal: a usable CLI and shared skill with verifiable releases
-|-- RELEASED  v0.1.11 on GitHub and crates.io
+|-- RELEASED  v0.1.11 public beta on GitHub (prerelease) and v0.1.11 on crates.io
 |-- VERIFIED  Four native archives and signed build provenance
+|-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
 
-**Release.** The experimental [v0.1.11 prerelease](https://github.com/jaredchu/proclease/releases/tag/v0.1.11)
-shipped on 2026-11-25. It includes foreground signal handling, release
-provenance, lifecycle fixes and terminal-output hardening. The four native
+**Release.** [v0.1.11](https://github.com/jaredchu/proclease/releases/tag/v0.1.11)
+shipped as an experimental prerelease on 2026-11-25 and entered public beta
+on 2026-12-02. GitHub lists the release as a prerelease. It includes foreground
+signal handling, release provenance, lifecycle fixes and terminal-output
+hardening. The four native
 archives and installer have signed build provenance. The
 [registry record](verification.md#v0111-registry-publication-and-shutdown-test-2026-11-25)
 also documents a later shutdown test correction. The preceding v0.1.10 release
@@ -53,7 +56,14 @@ updated the skill's registry handoff and exact-ID cleanup guidance.
 [crates.io](https://crates.io/crates/proclease/0.1.11) ·
 [v0.1.10 publication](verification.md#v0110-publication-2026-11-22)
 
-**Compatibility.** The real-agent checks cover v0.1.7 and source builds
+**Beta validation.** The published v0.1.11 archives passed the scoped host CLI
+checks in both launch modes on native macOS arm64 and glibc Linux x86_64. The
+packaged skill also passed the detached Vite workflow in the tested macOS arm64
+Codex configuration, including fresh-session handoff after client cancellation
+and exit. The maintainer approved the beta for this verified scope on
+2026-12-02. [Verification](verification.md#v0111-scoped-beta-validation-2026-12-02)
+
+**Earlier compatibility.** The real-agent checks covered v0.1.7 and source builds
 leading up to v0.1.9. The tested macOS Codex and Claude Code profiles passed the
 Vite lifecycle and the retry and Next.js workflow with explicit reuse and
 polling opt-in. The recorded Claude observer deviation qualifies that result.

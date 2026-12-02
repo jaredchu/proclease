@@ -8,10 +8,13 @@ tool calls; explicitly extend it or let it expire. Reading logs never renews it.
 
 ![A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”](https://raw.githubusercontent.com/jaredchu/proclease/main/website/dist/assets/dev-server-timer-comic.jpg)
 
-**Status:** experimental, MIT-licensed open source. Runtime tests cover macOS
-arm64, Linux aarch64 in a non-root container, and native Linux x86_64. Real-agent
-results depend on the [execution profile](https://github.com/jaredchu/proclease/blob/main/docs/agent-compatibility.md). Install a
-prebuilt binary, or build the CLI with Cargo; see [Build](#build).
+**Status: public beta.** The v0.1.11 beta covers detached and foreground CLI
+operation on macOS arm64 and glibc Linux x86_64, plus the packaged skill for
+detached Vite previews in the tested macOS arm64 Codex CLI profile. Other
+architectures and agent profiles are experimental.
+[Beta verification and tested configurations](https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02)
+
+ProcLease is MIT-licensed. Install a prebuilt binary or [build with Cargo](#build).
 Domain: `proclease.com`; no hosted service is required.
 
 Source and issues: [jaredchu/proclease](https://github.com/jaredchu/proclease).
@@ -26,19 +29,20 @@ features and changes its release includes.
 Download and review [the v0.1.11 installer](https://github.com/jaredchu/proclease/releases/download/v0.1.11/install.sh), then run:
 
 ```sh
-sh install.sh --skills both
+sh install.sh
 proclease --version
 ```
 
 It selects your macOS/Linux ARM64 or x64 archive, verifies its SHA-256 checksum,
 and installs to `~/.local/bin` without sudo or Rust. Add that directory to PATH
-if needed. `--skills both` links the portable skill for Codex and Claude Code;
-use `codex`, `claude` or omit the option for CLI-only installation. Existing
-unrelated skill folders and symlinks are preserved. Restart the agent session
-to discover a new skill.
+if needed. For the verified macOS arm64 Codex route, run
+`sh install.sh --skills codex` and start a fresh Codex session. Use a
+`workspace-write` profile with local networking and write access to the selected
+registry. The installer also offers `--skills claude` and `--skills both` for
+experimental configurations. It preserves unrelated skill folders and symlinks.
 
 For manual installation, download an archive from the
-[experimental prerelease](https://github.com/jaredchu/proclease/releases/tag/v0.1.11),
+[v0.1.11 public beta](https://github.com/jaredchu/proclease/releases/tag/v0.1.11),
 verify it against `SHA256SUMS`, extract it and place `proclease` on PATH. Each
 archive includes the skill, README and MIT license. From v0.1.11, every
 archive and the installer also carry signed GitHub build provenance. With the GitHub CLI, confirm that a download was built by this
@@ -50,7 +54,7 @@ gh attestation verify proclease-VERSION-TARGET.tar.gz --repo jaredchu/proclease 
 ```
 
 v0.1.10 and earlier releases have checksums only. See the
-[release notes](https://github.com/jaredchu/proclease/blob/v0.1.11/docs/releases/v0.1.11.md)
+[release notes](https://github.com/jaredchu/proclease/blob/main/docs/releases/v0.1.11.md#public-beta)
 for tested platforms and signing limits.
 
 ## Build
@@ -554,7 +558,7 @@ tests have run on macOS arm64, a non-root Linux aarch64 container and native
 Linux x86_64; agent-profile limits are recorded below.
 Hosted macOS and Ubuntu checks run in [GitHub Actions](https://github.com/jaredchu/proclease/actions/workflows/ci.yml).
 The [real-agent compatibility matrix](https://github.com/jaredchu/proclease/blob/main/docs/agent-compatibility.md)
-records each tested macOS and Linux Codex/Claude profile with its version,
+records earlier macOS and Linux Codex/Claude profiles with their versions,
 failures, passes (including `run --reuse` and the
 [Next.js polling opt-in](#nextjs-in-agent-sandboxes)), retained `unknown`
 state and cleanup limits.
