@@ -63,6 +63,12 @@ Codex configuration, including fresh-session handoff after client cancellation
 and exit. The maintainer approved the beta for this verified scope on
 2026-12-02. [Verification](verification.md#v0111-scoped-beta-validation-2026-12-02)
 
+**Onboarding.** The README and homepage put the v0.1.11 download, PATH and
+version check, first lease, and optional skill setup ahead of reference
+material. The live installer and first expiry check passed on both native beta
+CLI targets. [Website checks](../website/README.md#search-and-answer-engine-decisions) ·
+[GitHub discovery](github-discovery.md)
+
 **Earlier compatibility.** The real-agent checks covered v0.1.7 and source builds
 leading up to v0.1.9. The tested macOS Codex and Claude Code profiles passed the
 Vite lifecycle and the retry and Next.js workflow with explicit reuse and

@@ -8,11 +8,11 @@ where to update it. It does not establish search rankings or traffic gains.
 
 Repository description:
 
-> Rust CLI for coding agents: run development servers with explicit TTLs, bounded readiness checks and automatic cleanup. Includes Codex and Claude Code skills.
+> Set a time limit for local dev servers. ProcLease is an open-source CLI for macOS and Linux with status, logs, automatic expiry, and a coding-agent skill.
 
 The topics describe the implementation, purpose and supported hosts:
 
-- Purpose: `ai-agents`, `developer-tools`, `development-server`.
+- Purpose: `ai-agents`, `developer-tools`, `development-server`, `local-development`.
 - Process tooling: `cli`, `process-manager`, `process-supervisor`, `rust`.
 - Supported agent ecosystem: `agent-skills`, `claude-code`, `codex`, `codex-cli`.
 
@@ -45,9 +45,10 @@ previews after an update.
 The website's Open Graph image in `website/dist/assets/social.png` is separate;
 website metadata and publication remain documented in the [website README](../website/README.md).
 
-## Verification, 2026-11-09
+## Initial settings verification, 2026-11-09
 
-The repository API matched the description and all eleven topics above. GitHub
+On 2026-11-09, the repository API matched the original description and eleven
+topics. GitHub
 reported a custom Open Graph image, and its publicly served 1280x640 PNG was
 byte-identical to the reviewed upload and committed PNG. The image was visually
 checked at 1280x640 and 640x320. Independent reviews accepted the metadata and

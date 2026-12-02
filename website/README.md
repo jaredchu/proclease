@@ -160,7 +160,7 @@ Update those pins together for a future release, and merge them to main only
 after its matching release assets are public; the pin check blocks deployment
 otherwise. See [the release procedure](../docs/releasing.md).
 
-The hero intro and the "Why choose ProcLease?" FAQ link to the source-backed
+The "Why choose ProcLease?" FAQ links to the source-backed
 [comparison](../docs/comparison.md) on main. The homepage describes explicit
 expiry and scoped cleanup. Optional bounded readiness checks ship in v0.1.6;
 the README and shared skill document their observation-only limits.
@@ -222,6 +222,24 @@ The refresh applies ordinary, verifiable practices rather than special AI tricks
 | An early plain definition, concise FAQ answers with stated limits, and source/docs/support/license links | [NavSEO: AI citation SEO](https://navseo.com/learn/ai-citation-seo/what-ai-citation-seo-means/) |
 | Small JSON-LD `WebSite` plus `SoftwareApplication` matching visible facts; no ratings, offers, organization or version | [NavSEO: structured data](https://navseo.com/learn/ai-citation-seo/structured-data-and-ai-visibility/), [schema.org SoftwareApplication](https://schema.org/SoftwareApplication) |
 | Specific title and description naming the product and task | Product facts in the root README |
+
+The 2026-12-02 onboarding update leads with the purpose and makes setup
+available directly after the homepage introduction. The download, version
+check, and first lease are visible in the initial HTML. The same product
+description appears in the search and social metadata and software JSON-LD.
+[NavSEO: navigation and user tasks](https://navseo.com/learn/on-page-seo/navigation-seo/) ·
+[NavSEO: GEO and citation evidence](https://navseo.com/learn/ai-citation-seo/what-ai-citation-seo-means/)
+
+The live v0.1.11 installer passed clean user-level CLI checks on macOS 27.2.1
+arm64 and Linux x86_64 with glibc 2.44. Each test verified the installed version
+and the expiry of a five-second lease using a private bin directory and
+registry. A browser-style request and curl reached both canonical pages,
+robots.txt, and the sitemap. A Python urllib User-Agent received a 403 on the
+homepage, consistent with the Browser Integrity Check observation above.
+These HTTP checks establish access only for the tested clients. Search Console
+URL Inspection and performance data are needed to assess indexing or search
+visibility. [NavSEO: Search Console workflow](https://navseo.com/learn/technical-seo/google-search-console-analysis-workflow/) ·
+[NavSEO: AI visibility measurement](https://navseo.com/learn/ai-citation-seo/measuring-ai-visibility-without-overclaiming/)
 
 Primary platform reference: [Google Search AI features](https://developers.google.com/search/docs/appearance/ai-features)
 states that standard SEO practices apply and that no special schema or AI text
