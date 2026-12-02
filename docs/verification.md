@@ -1660,7 +1660,7 @@ See the [release notes](releases/v0.1.11.md).
   hosts, and a test job recorded `boot_context`, expired at its deadline and
   was finalized by its keeper.
 
-Limits: macOS archives were runtime-tested only by the hosted native builds.
+At publication, macOS archives were runtime-tested only by the hosted native builds.
 The candidate merged in [PR #13](https://github.com/jaredchu/proclease/pull/13).
 The [website workflow](https://github.com/jaredchu/proclease/actions/runs/45567907995)
 verified all 14 live files against main at `cbc195c`.
@@ -1683,3 +1683,34 @@ directly to observe the transient `stopping` state. The extend and repeated-stop
 assertions still go through the CLI. Formatting, Clippy with warnings denied,
 all 102 locked tests and five additional runs of the corrected test passed
 locally on macOS ARM64.
+
+## v0.1.11 scoped beta validation, 2026-12-02
+
+The black-box smoke checks used both published v0.1.11 archives for macOS arm64
+and glibc Linux x86_64. Their SHA-256 values matched `SHA256SUMS`, and GitHub
+attestations identified the release workflow and tag commit `ed015a3`. The
+archives contained the same skill file.
+
+- **Host CLI:** Seven checks passed on each native host under an ordinary user
+  account. The hosts ran macOS 27.2.1 arm64 and Arch Linux x86_64 with kernel
+  7.3.5 and glibc 2.44. The checks covered stop and expiry in both modes and
+  SIGINT, SIGTERM, and SIGHUP on the foreground invocation. `list`, `logs`, and `watch --once`
+  preserved the lease deadline. Each job reached its expected keeper-finalized
+  state. The host independently confirmed that the fixture service and its
+  child stopped executing and the loopback port refused connections.
+- **Packaged skill:** Four detached Vite 8.3.6 checks passed on macOS 27.2.1
+  arm64 with Codex CLI `0.171.0-alpha.13.2` and Node `24.18.0`. The fresh CLI
+  sessions used `workspace-write` with local networking and an explicit write
+  grant for the isolated registry. Tool events showed reads of the installed
+  packaged skill and checks of the fixture's HTTP marker. Fresh sessions
+  observed the same job and deadline after normal exit and after cancellation
+  of the launching client. Separate jobs verified stop by ID and expiry at the
+  original deadline. Host observations confirmed service, child, and port cleanup.
+
+An initial Vite fixture tried to create its dependency cache outside the
+writable workspace. All final agent checks used the same corrected fixture,
+with its dependencies and cache inside the workspace and the same sandbox
+profile. The result covers these two GitHub release archives and the named
+macOS Codex detached workflow. Detailed evidence is retained in private test
+records. The evidence summary SHA-256 is
+`42479882248012d521ab3d2da0f1dcce20a9689c21e7cc387992d3b2a0ab87ee`.
