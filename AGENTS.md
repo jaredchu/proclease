@@ -10,10 +10,6 @@ Read `README.md`, `docs/project-context.md`, and the affected source before chan
 - Keep scratch, build outputs, runtime fixtures and diagnostics isolated outside Git. Use `CARGO_TARGET_DIR` and `PROCLEASE_TEST_ROOT` to select suitable locations; never use normal application state for tests.
 - Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` for code changes. Process tests must clean up their own children.
 - Keep the shared skill portable. Put supported installation procedures in the README; keep incidental personal installation state out of public docs.
-- Follow the [commit attribution policy](CONTRIBUTING.md#commit-attribution):
-  preserve the human author and existing co-authors, credit actual Codex/Claude
-  implementation, validation or review with the specified trailers exactly once,
-  and do not rewrite published history solely for attribution.
 - Domain, DNS, publishing, package releases and global skill installation require their own task scope. A local commit does not publish the project.
 - Standing exception for this repository's website only: pushing or merging reviewed changes to `main`, or manually dispatching the website workflow on current `main`, automatically deploys proclease.com through [`website.yml`](.github/workflows/website.yml). Do not deploy other refs or other repositories this way. GitHub and binary releases, crates, domains, DNS and global skill installation keep separate scope; see [website publication](website/README.md#publish).
 
