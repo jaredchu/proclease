@@ -1,6 +1,6 @@
 # ProcLease website
 
-The public website uses monochrome technical minimalism with a dark theme.
+The public website uses a dark blue-green palette with sage and amber accents.
 `dist/` contains buildless HTML, CSS, JavaScript and local assets; no package
 installation or frontend framework is required. The terminal interaction is an
 explicitly labelled illustration and starts no real processes.
@@ -76,9 +76,9 @@ proclease run --owner codex --task website-preview --ttl 30m -- python3 -m http.
 ```
 
 Visit `http://127.0.0.1:4387`, then stop the returned job when finished. Browser
-checks cover the lease demo, replay, clipboard, keyboard tabs, skill and platform
-choices, FAQ and horizontal bounds at 320/390/768/1440 pixels, plus 200% text
-at 320 and 390 pixels.
+checks cover the lease demo, replay, selectable command text, keyboard tabs,
+skill and platform choices, FAQ and horizontal bounds at 320/390/768/1440
+pixels, plus 200% text at 320 and 390 pixels.
 
 ## Publish
 
@@ -198,13 +198,12 @@ at `dist/assets/tabler-icons/LICENSE.txt`.
 | Demo URL and caption note | `outline/corner-down-right` |
 | Demo advance / replay | `outline/arrow-right` / `outline/rotate` |
 | FAQ disclosure (rotates to a cross when open) | `outline/plus` |
-| Copy button; copy succeeded / unavailable | `outline/copy`; `outline/check` / `outline/alert-circle` |
 
 Icons are 1em and inherit `currentColor`. Outline icons use stroke width 2; the
 filled status point retains its upstream fill.
 They are decorative (`aria-hidden="true"`, `focusable="false"`) next to visible
 text, so accessible names come from that text or an existing `aria-label`. Script
-swaps only a `<use>` reference and its label text for demo and copy states.
+swaps the demo's `<use>` references and labels as its state changes.
 Textual punctuation, separators and command syntax (`$`, `/`, `+`, `·`) stay as
 text. `scripts/check-website.py` checks that every symbol is used and every
 reference resolves, that the license notice is present, and that the replaced

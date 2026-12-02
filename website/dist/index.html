@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101010">
+  <meta name="theme-color" content="#141d25">
   <title>ProcLease: Dev Server Time Limits for Coding Agents</title>
   <meta name="description" content="Give local dev servers a deadline. ProcLease is an open-source CLI for macOS and Linux that shows status and logs and stops managed jobs at expiry.">
   <link rel="canonical" href="https://proclease.com/">
@@ -67,9 +67,6 @@
     <symbol id="i-plus" viewBox="0 0 24 24" data-source="icons/outline/plus.svg"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
     <symbol id="i-arrow-up-right" viewBox="0 0 24 24" data-source="icons/outline/arrow-up-right.svg"><path d="M17 7l-10 10"/><path d="M8 7l9 0l0 9"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24" data-source="icons/outline/download.svg"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></symbol>
-    <symbol id="i-copy" viewBox="0 0 24 24" data-source="icons/outline/copy.svg"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24" data-source="icons/outline/check.svg"><path d="M5 12l5 5l10 -10"/></symbol>
-    <symbol id="i-alert-circle" viewBox="0 0 24 24" data-source="icons/outline/alert-circle.svg"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header"><nav class="wrap nav" aria-label="Main navigation">
@@ -83,8 +80,11 @@
         <h1 id="hero-title">Set a time limit for <span>local dev servers.</span></h1>
       </div>
       <figure class="lease-comic">
-        <img src="/assets/dev-server-timer-comic.jpg" width="1440" height="720" fetchpriority="high"
-             alt="A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”">
+        <picture>
+          <source media="(width > 950px)" type="image/webp" srcset="/assets/dev-server-timer-comic-hero.webp" width="1448" height="1086">
+          <img src="/assets/dev-server-timer-comic.jpg" width="1440" height="720" fetchpriority="high"
+               alt="A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”">
+        </picture>
       </figure>
       <div class="hero-copy">
         <p class="intro">ProcLease is an open-source CLI that starts a dev server with a deadline, shows its status and logs, and stops its process group when the lease expires. Use it from your terminal or with the optional coding-agent skill.</p>
@@ -97,27 +97,34 @@
 
     <section class="wrap section install-section" id="install" aria-labelledby="install-title"><div class="section-heading"><h2 id="install-title">Install <span>ProcLease.</span></h2><p>Start with the v0.1.11 CLI on macOS arm64 or glibc Linux x86_64. For the verified detached Vite workflow, add the skill in Codex on macOS arm64. <a href="https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02">See the tested configurations</a>.</p><a class="release-link mono with-icon" href="https://github.com/jaredchu/proclease/releases/tag/v0.1.11">v0.1.11 / PUBLIC BETA<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div>
       <div class="install-panel"><div class="install-tabs" role="tablist" aria-label="Installation method" hidden><button id="tab-quick" role="tab" aria-selected="true" aria-controls="panel-quick" tabindex="0" type="button">Quick install</button><button id="tab-manual" role="tab" aria-selected="false" aria-controls="panel-manual" tabindex="-1" type="button">Manual download</button></div>
-        <div id="panel-quick" role="tabpanel" aria-labelledby="tab-quick">
-          <p>Download and <a href="https://github.com/jaredchu/proclease/blob/v0.1.11/install.sh">review the installer</a> in the folder where you will run it.</p>
-          <div class="code-block"><pre><code>curl -fsSLo proclease-install.sh https://proclease.com/install.sh</code></pre></div>
-          <p>Run these commands to install ProcLease and check the version.</p><fieldset class="install-options" id="agent" hidden><legend class="mono">INSTALL SKILLS FOR</legend><div class="choices"><label class="choice"><input type="radio" name="agent" value="both"><span>Codex + Claude Code (experimental)</span></label><label class="choice"><input type="radio" name="agent" value="codex"><span>Codex (beta on macOS arm64)</span></label><label class="choice"><input type="radio" name="agent" value="claude"><span>Claude Code (experimental)</span></label><label class="choice"><input type="radio" name="agent" value="none" checked><span>CLI only</span></label></div></fieldset>
-          <div class="code-block"><button class="copy mono with-icon" id="copy-install" type="button" aria-label="Copy installation command" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>Copy</button><pre><code id="install-command">sh proclease-install.sh &amp;&amp;
+        <div class="install-content" id="panel-quick" role="tabpanel" aria-labelledby="tab-quick">
+          <div class="command-example">
+            <p>Download and <a href="https://github.com/jaredchu/proclease/blob/v0.1.11/install.sh">review the installer</a> in the folder where you will run it.</p>
+            <pre class="code-block" role="region" tabindex="0" aria-label="Installer download command"><code>curl -fsSLo proclease-install.sh https://proclease.com/install.sh</code></pre>
+          </div>
+          <fieldset class="install-options" id="agent" hidden><legend class="mono">INSTALL SKILLS FOR</legend><div class="choices"><label class="choice"><input type="radio" name="agent" value="both"><span>Codex + Claude Code (experimental)</span></label><label class="choice"><input type="radio" name="agent" value="codex"><span>Codex (beta on macOS arm64)</span></label><label class="choice"><input type="radio" name="agent" value="claude"><span>Claude Code (experimental)</span></label><label class="choice"><input type="radio" name="agent" value="none" checked><span>CLI only</span></label></div></fieldset>
+          <div class="command-example">
+            <p>Run these commands to install ProcLease and check the version.</p>
+            <pre class="code-block" role="region" tabindex="0" aria-label="Installation command"><code id="install-command">sh proclease-install.sh &amp;&amp;
   export PATH="$HOME/.local/bin:$PATH" &amp;&amp;
-  proclease --version</code></pre></div>
+  proclease --version</code></pre>
+          </div>
           <p class="install-note">Expect <code>proclease 0.1.11</code>. The PATH line applies to this terminal. Add it to your shell startup file for future terminals. The installer uses <code>curl</code>, <code>tar</code>, and <code>sha256sum</code> or <code>shasum</code> to verify and extract the archive. It runs as your user and needs no Rust toolchain.</p>
+          <noscript><p class="install-note">The CLI quickstart works as shown. For other setup options, see the <a href="https://github.com/jaredchu/proclease#install-the-skill">agent skill instructions</a> and <a href="https://github.com/jaredchu/proclease/releases/tag/v0.1.11">release downloads</a>.</p></noscript>
         </div>
-        <div id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden><fieldset class="install-options" id="platform"><legend class="mono">YOUR PLATFORM</legend><div class="choices"><label class="choice"><input type="radio" name="platform" value="aarch64-apple-darwin" checked><span>macOS · Apple Silicon · Beta</span></label><label class="choice"><input type="radio" name="platform" value="x86_64-apple-darwin"><span>macOS · Intel · Experimental</span></label><label class="choice"><input type="radio" name="platform" value="aarch64-unknown-linux-gnu"><span>Linux · ARM64 · Experimental</span></label><label class="choice"><input type="radio" name="platform" value="x86_64-unknown-linux-gnu"><span>Linux · x64 (glibc) · Beta</span></label></div></fieldset><a class="button primary download" id="download" href="https://github.com/jaredchu/proclease/releases/download/v0.1.11/proclease-v0.1.11-aarch64-apple-darwin.tar.gz">Download .tar.gz<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg></a><p class="install-note">Verify the archive against <a href="https://github.com/jaredchu/proclease/releases/download/v0.1.11/SHA256SUMS">SHA256SUMS</a>, extract it, and place <code>proclease</code> on PATH. The archive also contains <code>skills/proclease</code>.</p></div>
-        <noscript><p class="install-note">The CLI quickstart works as shown. For other setup options, see the <a href="https://github.com/jaredchu/proclease#install-the-skill">agent skill instructions</a> and <a href="https://github.com/jaredchu/proclease/releases/tag/v0.1.11">release downloads</a>.</p></noscript>
+        <div class="install-content" id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden><fieldset class="install-options" id="platform"><legend class="mono">YOUR PLATFORM</legend><div class="choices"><label class="choice"><input type="radio" name="platform" value="aarch64-apple-darwin" checked><span>macOS · Apple Silicon · Beta</span></label><label class="choice"><input type="radio" name="platform" value="x86_64-apple-darwin"><span>macOS · Intel · Experimental</span></label><label class="choice"><input type="radio" name="platform" value="aarch64-unknown-linux-gnu"><span>Linux · ARM64 · Experimental</span></label><label class="choice"><input type="radio" name="platform" value="x86_64-unknown-linux-gnu"><span>Linux · x64 (glibc) · Beta</span></label></div></fieldset><a class="button primary download" id="download" href="https://github.com/jaredchu/proclease/releases/download/v0.1.11/proclease-v0.1.11-aarch64-apple-darwin.tar.gz">Download .tar.gz<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg></a><p class="install-note">Verify the archive against <a href="https://github.com/jaredchu/proclease/releases/download/v0.1.11/SHA256SUMS">SHA256SUMS</a>, extract it, and place <code>proclease</code> on PATH. The archive also contains <code>skills/proclease</code>.</p></div>
         <div class="install-footnote mono">macOS 15 or later. macOS binaries are not Developer ID signed or notarized.</div>
-        <p class="copy-feedback" id="copy-feedback" role="status" aria-live="polite"><svg hidden class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="label"></span></p>
       </div>
     </section>
 
-    <section class="wrap section" id="first-lease" aria-labelledby="first-lease-title">
-      <div class="section-heading"><h2 id="first-lease-title">Try a <span>five-second lease.</span></h2><p>This example needs no project. Look for the same job ID with state <code>expired</code>.</p></div>
-      <div class="code-block"><pre><code>proclease run --ttl 5s --task first-run -- sleep 30
+    <section class="wrap section first-lease" id="first-lease" aria-labelledby="first-lease-title">
+      <h2 id="first-lease-title">Try a <span>five-second lease.</span></h2>
+      <div class="command-example">
+        <p>This example needs no project. Look for the same job ID with state <code>expired</code>.</p>
+        <pre class="code-block" role="region" tabindex="0" aria-label="First lease commands"><code>proclease run --ttl 5s --task first-run -- sleep 30
 sleep 8
-proclease list --all</code></pre></div>
+proclease list --all</code></pre>
+      </div>
       <p>For a dev server, run <code>proclease run --ttl 30m -- npm run dev</code> from its project directory. <a href="https://github.com/jaredchu/proclease#install-the-skill">Set up the optional agent skill</a> to use the same workflow from Codex.</p>
     </section>
 
@@ -152,7 +159,7 @@ proclease list --all</code></pre></div>
 
     <section class="principles" aria-labelledby="principles-title"><div class="wrap principles-inner"><div><p class="eyebrow mono">SMALL BY DESIGN</p><h2 id="principles-title">Local supervision. <span>Explicit deadlines.</span></h2><p>A focused local tool for the dev server an agent starts and everyone forgets. No hosted service needed to run the CLI.</p></div><dl class="contract"><div><dt>Reads don’t renew</dt><dd>Checking status, logs or resources leaves the lease unchanged.</dd></div><div><dt>History stays bounded</dt><dd>Up to five completions stay visible for 30 seconds. Finished history is retained for 24 hours or the newest 100 jobs.</dd></div><div><dt>Control stays explicit</dt><dd>Jobs are supervised individually. No shared service accepts arbitrary commands from another execution context.</dd></div></dl></div></section>
 
-    <section class="wrap agent-section" aria-labelledby="agent-title"><div><p class="eyebrow mono">THE AGENT SKILL</p><h2 id="agent-title">Set up the <span>agent skill.</span></h2><p>The skill guides Codex and Claude Code through launch, readiness and cleanup. The verified beta route is detached Vite on macOS arm64 in Codex with local networking and registry writes permitted. Other profiles are experimental. Start a new agent session after installation.</p></div><div class="agent-details"><div><span class="mono">CODEX</span><code>$proclease</code></div><div><span class="mono">CLAUDE CODE</span><code>/proclease</code></div><p>Skills guide behavior; they don’t intercept every shell command or grant extra execution permissions.</p><a class="small-link with-icon" href="https://github.com/jaredchu/proclease/tree/v0.1.11/skills/proclease">Read the shared skill<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div></section>
+    <section class="wrap section agent-section" aria-labelledby="agent-title"><div><p class="eyebrow mono">THE AGENT SKILL</p><h2 id="agent-title">Set up the <span>agent skill.</span></h2><p>The skill guides Codex and Claude Code through launch, readiness and cleanup. The verified beta route is detached Vite on macOS arm64 in Codex with local networking and registry writes permitted. Other profiles are experimental. Start a new agent session after installation.</p></div><div class="agent-details"><div><span class="mono">CODEX</span><code>$proclease</code></div><div><span class="mono">CLAUDE CODE</span><code>/proclease</code></div><p>Skills guide behavior; they don’t intercept every shell command or grant extra execution permissions.</p><a class="small-link with-icon" href="https://github.com/jaredchu/proclease/tree/v0.1.11/skills/proclease">Read the shared skill<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div></section>
 
     <section class="wrap section faq-section" id="faq" aria-labelledby="faq-title"><div><p class="eyebrow mono">KNOW THE BOUNDARY</p><h2 id="faq-title">A few details <span>before you run.</span></h2></div><div class="faq">
       <details open><summary>What is ProcLease?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></summary><p>ProcLease starts local development services with a deadline, gives you status and logs, and stops managed process groups at expiry. It is an MIT-licensed CLI with an optional agent skill.</p></details>

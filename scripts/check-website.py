@@ -220,7 +220,7 @@ class Icons(HTMLParser):
 # each use resolved. Other pages reuse the homepage's exact symbol geometry.
 app = (root / "app.js").read_text()
 scripted = {"i-" + n for n in re.findall(
-    r'(?:setIcon\([^,]+,\s*|showState\(|showControl\(|setFeedback\()"([a-z0-9-]+)"', app)}
+    r'(?:setIcon\([^,]+,\s*|showState\(|showControl\()"([a-z0-9-]+)"', app)}
 assert scripted, "scripted icon names"
 home_symbols = None
 for path in [home] + [p for p in pages if p != home]:
