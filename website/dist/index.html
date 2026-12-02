@@ -78,29 +78,18 @@
   </nav></header>
   <main id="main">
     <section class="wrap hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
+      <div class="hero-heading">
         <a class="release-tag mono" href="https://github.com/jaredchu/proclease/releases/tag/v0.1.11"><svg class="icon status-dot" aria-hidden="true" focusable="false"><use href="#i-point-filled"/></svg>v0.1.11 <span class="muted">/ PUBLIC BETA</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a>
         <h1 id="hero-title">Set a time limit for <span>local dev servers.</span></h1>
+      </div>
+      <figure class="lease-comic">
+        <img src="/assets/dev-server-timer-comic.jpg" width="1440" height="720" fetchpriority="high"
+             alt="A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”">
+      </figure>
+      <div class="hero-copy">
         <p class="intro">ProcLease is an open-source CLI that starts a dev server with a deadline, shows its status and logs, and stops its process group when the lease expires. Use it from your terminal or with the optional coding-agent skill.</p>
         <div class="hero-actions"><a class="button primary" href="#install">Install ProcLease<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg></a><a class="text-link with-icon" href="#first-lease">Try a first lease<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"/></svg></a></div>
         <p class="availability mono">RUST CLI <span>/</span> macOS + Linux <span>/</span> MIT</p>
-      </div>
-      <div class="demo-block">
-        <div class="terminal" aria-label="Interactive illustration of a process lease">
-          <div class="terminal-bar mono"><svg class="icon terminal-symbol" aria-hidden="true" focusable="false"><use href="#i-terminal"/></svg><span>proclease watch</span><span class="terminal-label">DEMO</span></div>
-          <div class="terminal-command mono"><span class="muted">$</span> proclease run --owner codex<br><span class="indent">--ttl 2h -- npm run dev</span></div>
-          <div class="terminal-body mono">
-            <div class="table-label"><span>LOCAL DEVELOPMENT</span><span id="demo-count">01 ACTIVE</span></div>
-            <div class="demo-job"><div><span class="muted">JOB</span><strong>a7f39c2e108b</strong></div><span id="demo-state" class="job-state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-point-filled"/></svg><span class="label">running</span></span></div>
-            <div class="service-name">npm run dev</div><div class="demo-project">storefront / frontend-preview</div>
-            <div class="resource-grid"><div><span>LEASE LEFT</span><strong id="demo-time">1h 59m</strong></div><div><span>CPU</span><strong id="demo-cpu">0.8%</strong></div><div><span>RSS</span><strong id="demo-rss">64 MiB</strong></div></div>
-            <div class="demo-url"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-corner-down-right"/></svg><span>http://localhost:5173</span></div>
-            <div class="demo-event" id="demo-event" aria-live="polite">Deadline set. No renewal on reads.</div>
-          </div>
-          <button class="demo-control mono" id="demo-advance" type="button"><span class="label">Advance to expiry</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"/></svg></button>
-        </div>
-        <div class="terminal-caption mono"><span>ILLUSTRATIVE SESSION</span><span>Runs no commands.</span></div>
-        <div class="terminal-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-corner-down-right"/></svg><p>The conversation can end.<br>The deadline still applies.</p></div>
       </div>
     </section>
 
@@ -132,19 +121,33 @@ proclease list --all</code></pre></div>
       <p>For a dev server, run <code>proclease run --ttl 30m -- npm run dev</code> from its project directory. <a href="https://github.com/jaredchu/proclease#install-the-skill">Set up the optional agent skill</a> to use the same workflow from Codex.</p>
     </section>
 
-    <figure class="wrap lease-comic">
-      <img src="/assets/dev-server-timer-comic.jpg" width="1440" height="720" loading="lazy"
-           alt="A coding agent sets a timer for its dev server and says, “Two hours. Then bedtime.” The server, wearing a nightcap and holding a pillow, replies, “But I was going to run all weekend!”">
-    </figure>
-
     <section class="wrap section how" id="how" aria-labelledby="how-title">
-      <div class="section-heading"><h2 id="how-title">How ProcLease <span>manages a dev server.</span></h2><p>Use the same CLI across projects and agent sessions. Every service has an owner label, a deadline and a place in your process list.</p></div>
-      <ol class="steps">
-        <li><div class="step-top"><span class="step-index mono">01</span><h3>Start with a lease</h3></div><p>Wrap the foreground command you already use. ProcLease supervises its process group in the caller’s execution context.</p><code>proclease run --ttl 2h -- npm run dev</code></li>
-        <li><div class="step-top"><span class="step-index mono">02</span><h3>See what’s alive</h3></div><p>One terminal view for deadlines, CPU and resident memory. Bounded logs and JSON keep later tool calls informed.</p><code>proclease watch</code></li>
-        <li><div class="step-top"><span class="step-index mono">03</span><h3>Extend, stop, or expire</h3></div><p>Add time explicitly when work continues. Otherwise the deadline triggers TERM, then KILL after the shutdown grace.</p><code>proclease extend JOB_ID --by 1h</code></li>
-      </ol>
-      <p>See how a temporary browser preview was started, verified, and stopped in the <a href="https://github.com/jaredchu/ai-workflow-chatbot/blob/main/docs/workflow-guide.md">chatbot workflow guide</a>.</p>
+      <div class="how-copy">
+        <div class="section-heading"><h2 id="how-title">How ProcLease <span>manages a dev server.</span></h2><p>Use the same CLI across projects and agent sessions. Every service has an owner label, a deadline and a place in your process list.</p></div>
+        <ol class="steps">
+          <li><div class="step-top"><span class="step-index mono">01</span><h3>Start with a lease</h3></div><p>Wrap the foreground command you already use. ProcLease supervises its process group in the caller’s execution context.</p><code>proclease run --ttl 2h -- npm run dev</code></li>
+          <li><div class="step-top"><span class="step-index mono">02</span><h3>See what’s alive</h3></div><p>One terminal view for deadlines, CPU and resident memory. Bounded logs and JSON keep later tool calls informed.</p><code>proclease watch</code></li>
+          <li><div class="step-top"><span class="step-index mono">03</span><h3>Extend, stop, or expire</h3></div><p>Add time explicitly when work continues. Otherwise the deadline triggers TERM, then KILL after the shutdown grace.</p><code>proclease extend JOB_ID --by 1h</code></li>
+        </ol>
+        <p>See how a temporary browser preview was started, verified, and stopped in the <a href="https://github.com/jaredchu/ai-workflow-chatbot/blob/main/docs/workflow-guide.md">chatbot workflow guide</a>.</p>
+      </div>
+      <div class="demo-block">
+        <div class="terminal" aria-label="Interactive illustration of a process lease">
+          <div class="terminal-bar mono"><svg class="icon terminal-symbol" aria-hidden="true" focusable="false"><use href="#i-terminal"/></svg><span>proclease watch</span><span class="terminal-label">DEMO</span></div>
+          <div class="terminal-command mono"><span class="muted">$</span> proclease run --owner codex<br><span class="indent">--ttl 2h -- npm run dev</span></div>
+          <div class="terminal-body mono">
+            <div class="table-label"><span>LOCAL DEVELOPMENT</span><span id="demo-count">01 ACTIVE</span></div>
+            <div class="demo-job"><div><span class="muted">JOB</span><strong>a7f39c2e108b</strong></div><span id="demo-state" class="job-state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-point-filled"/></svg><span class="label">running</span></span></div>
+            <div class="service-name">npm run dev</div><div class="demo-project">storefront / frontend-preview</div>
+            <div class="resource-grid"><div><span>LEASE LEFT</span><strong id="demo-time">1h 59m</strong></div><div><span>CPU</span><strong id="demo-cpu">0.8%</strong></div><div><span>RSS</span><strong id="demo-rss">64 MiB</strong></div></div>
+            <div class="demo-url"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-corner-down-right"/></svg><span>http://localhost:5173</span></div>
+            <div class="demo-event" id="demo-event" aria-live="polite">Deadline set. No renewal on reads.</div>
+          </div>
+          <button class="demo-control mono" id="demo-advance" type="button"><span class="label">Advance to expiry</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"/></svg></button>
+        </div>
+        <div class="terminal-caption mono"><span>ILLUSTRATIVE SESSION</span><span>Runs no commands.</span></div>
+        <div class="terminal-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-corner-down-right"/></svg><p>The conversation can end.<br>The deadline still applies.</p></div>
+      </div>
     </section>
 
     <section class="principles" aria-labelledby="principles-title"><div class="wrap principles-inner"><div><p class="eyebrow mono">SMALL BY DESIGN</p><h2 id="principles-title">Local supervision. <span>Explicit deadlines.</span></h2><p>A focused local tool for the dev server an agent starts and everyone forgets. No hosted service needed to run the CLI.</p></div><dl class="contract"><div><dt>Reads don’t renew</dt><dd>Checking status, logs or resources leaves the lease unchanged.</dd></div><div><dt>History stays bounded</dt><dd>Up to five completions stay visible for 30 seconds. Finished history is retained for 24 hours or the newest 100 jobs.</dd></div><div><dt>Control stays explicit</dt><dd>Jobs are supervised individually. No shared service accepts arbitrary commands from another execution context.</dd></div></dl></div></section>
