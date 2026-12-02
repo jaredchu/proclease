@@ -531,7 +531,18 @@ mod tests {
         // A second endpoint can never adopt existing control files.
         assert!(Endpoint::create(dir.path(), JOB).is_err());
         drop(endpoint);
-        let error = endpoint_live(dir.path()).unwrap_err();
+        // A parallel test's child can inherit the lock until it execs.
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let error = loop {
+            if let Err(error) = endpoint_live(dir.path()) {
+                break error;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "dropped endpoint still appears live"
+            );
+            thread::sleep(Duration::from_millis(5));
+        };
         assert_eq!(error.kind(), io::ErrorKind::NotConnected);
         // A replaced, symlinked or FIFO lock never proves liveness.
         remove(dir.path());
@@ -731,6 +742,8 @@ mod tests {
         .to_string();
         assert!(error.contains("queue is full"), "{error}");
         assert_eq!(fs::read_dir(&ctl).unwrap().count(), QUEUE_LIMIT);
+        // Release the lock before checking that unavailability takes priority.
+        endpoint._lock.unlock().unwrap();
         drop(endpoint);
         let error = exchange(
             dir.path(),
