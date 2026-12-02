@@ -1,23 +1,10 @@
 const release = "https://github.com/jaredchu/proclease/releases/download/v0.1.11/";
 const command = document.querySelector("#install-command");
-const feedback = document.querySelector("#copy-feedback");
+const agentOptions = document.querySelector("#agent");
 const download = document.querySelector("#download");
 // Icons are Tabler symbols in index.html; swap the <use> reference and the
 // label text separately so neither replaces the other.
 const setIcon = (svg, name) => svg.querySelector("use").setAttribute("href", "#i-" + name);
-const feedbackIcon = feedback.querySelector("svg");
-const feedbackText = feedback.querySelector(".label");
-function setFeedback(icon, text) {
-  feedbackText.textContent = text;
-  // SVG elements have no `hidden` property; toggle the attribute itself.
-  feedbackIcon.toggleAttribute("hidden", !icon);
-  if (icon) {
-    setIcon(feedbackIcon, icon);
-    feedback.dataset.state = icon;
-  } else {
-    delete feedback.dataset.state;
-  }
-}
 const checked = name => document.querySelector(`input[name="${name}"]:checked`).value;
 function updateCommand() {
   const agent = checked("agent");
@@ -35,21 +22,9 @@ function updateDownload() {
 updateCommand();
 updateDownload();
 document.querySelector(".install-tabs").hidden = false;
-document.querySelector("#agent").hidden = false;
-document.querySelector("#copy-install").hidden = false;
-document.querySelector("#agent").addEventListener("change", () => {
-  updateCommand();
-  setFeedback(null, "");
-});
+agentOptions.hidden = false;
+agentOptions.addEventListener("change", updateCommand);
 document.querySelector("#platform").addEventListener("change", updateDownload);
-document.querySelector("#copy-install").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(command.textContent);
-    setFeedback("check", "Installation command copied.");
-  } catch {
-    setFeedback("alert-circle", "Copy unavailable. Select the command to copy it manually.");
-  }
-});
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 function activateTab(tab) {
   for (const item of tabs) {
@@ -58,7 +33,6 @@ function activateTab(tab) {
     item.tabIndex = selected ? 0 : -1;
     document.getElementById(item.getAttribute("aria-controls")).hidden = !selected;
   }
-  setFeedback(null, "");
 }
 for (const tab of tabs) {
   tab.addEventListener("click", () => activateTab(tab));
