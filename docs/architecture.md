@@ -87,9 +87,11 @@ progress, list can derive a terminal result when it verifies the group is
 absent. With an unavailable
 endpoint and group absence unverified, the job stays `stopping` while its last
 lifecycle write is within the job's grace (capped at 10 seconds) plus 2 seconds.
+If launch metadata is missing or unreadable, observation and bulk stop both
+use the maximum 12-second bound.
 After that window, bulk stop reports it as `unverified` and the job reads as
-`unknown`. Unreadable launch metadata and a missing, unreadable or future
-modification time also read as `unknown`. The saved record stays intact.
+`unknown`. A missing, unreadable or future modification time also reads as
+`unknown`. The saved record stays intact.
 Such observation never signals or adopts a process.
 
 <a id="boot-context-unreleased-source"></a>

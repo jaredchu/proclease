@@ -2185,6 +2185,52 @@ fn stop_waits_for_final_record_when_pid_context_stays_foreign() {
 }
 
 #[test]
+fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
+    let fixture = Fixture::new();
+    let (mut record, _) = fixture.finished_template();
+    let id = "0000000000c5";
+    for (field, value) in [
+        ("id", serde_json::json!(id)),
+        ("task", serde_json::json!("unreadable-launch")),
+        ("state", serde_json::json!("running")),
+        ("reason", Value::Null),
+        ("exit_code", Value::Null),
+        ("finished_at_ms", Value::Null),
+        ("pid_context", serde_json::json!(FOREIGN_PID_CONTEXT)),
+        ("finalized_by_keeper", serde_json::json!(false)),
+    ] {
+        record[field] = value;
+    }
+    fixture.seed_files(
+        id,
+        &[
+            ("record.json", serde_json::to_vec(&record).unwrap()),
+            ("launch.json", b"not json".to_vec()),
+        ],
+    );
+    let dir = fixture.state.join(id);
+    // Close the socket after acknowledging Stop, then delay the final write.
+    // The foreign PID context makes the saved terminal record necessary.
+    let supervisor = foreign_supervisor(
+        dir.join("record.json"),
+        dir.join("ctl.sock"),
+        record,
+        Some(Duration::from_millis(500)),
+    );
+
+    let (ok, report) = fixture.bulk(&["--task", "unreadable-launch"]);
+    supervisor.join().unwrap();
+    assert!(ok, "{report}");
+    assert_eq!(report["complete"], true);
+    assert_eq!(result_ids(&report), vec![id.to_string()]);
+    let result = &report["results"][0];
+    assert_eq!(result["selected_state"], "running");
+    assert_eq!(result["status"], "finished");
+    assert_eq!(result["job"]["state"], "stopped");
+    assert_eq!(result["job"]["finalized_by_keeper"], true);
+}
+
+#[test]
 fn single_stop_exits_nonzero_when_the_final_state_is_unknown() {
     let fixture = Fixture::new();
     let (mut record, mut launch) = fixture.finished_template();

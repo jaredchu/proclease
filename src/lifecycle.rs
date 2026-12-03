@@ -1010,6 +1010,16 @@ pub(crate) fn stop_bound(grace_ms: u64) -> Duration {
     Duration::from_millis(grace_ms.min(MAX_GRACE_MS) + 2_000)
 }
 
+/// A missing or unreadable launch leaves the actual grace unknown. Allow the
+/// maximum bounded wait for the keeper, which already loaded the launch.
+pub(crate) fn stored_stop_bound(store: &Store, id: &str) -> Duration {
+    stop_bound(
+        store
+            .launch(id)
+            .map_or(MAX_GRACE_MS, |launch| launch.grace_ms),
+    )
+}
+
 /// One bounded exchange over the job's own persisted transport. Neither
 /// transport is ever tried in place of the other.
 fn exchange_control(
@@ -1177,12 +1187,7 @@ fn dispatch_stop(store: &Store, selected: &Record) -> Dispatched {
     }
     // Unreadable or altered launch metadata only affects this job's wait
     // bound, which is capped; the supervisor keeps its own grace.
-    let bound = stop_bound(
-        store
-            .launch(id)
-            .map(|launch| launch.grace_ms)
-            .unwrap_or(MAX_GRACE_MS),
-    );
+    let bound = stored_stop_bound(store, id);
     let wait_until = || Instant::now() + bound;
     let started = Instant::now();
     let mut attempts = 0;
@@ -1897,10 +1902,14 @@ mod tests {
             assert_eq!(observed.state, State::Unknown);
             assert!(observed.finished_at_ms.is_none());
         }
-        // Unreadable launch metadata fails closed even after a fresh write.
-        set_written(now());
+        // Unreadable launch metadata uses the maximum grace plus 2s.
         std::fs::write(store.root.join(id).join("launch.json"), b"not json").unwrap();
-        assert_eq!(store.observed_record(id).unwrap().state, State::Unknown);
+        set_written(now() - Duration::from_secs(5));
+        assert_eq!(store.observed_record(id).unwrap().state, State::Stopping);
+        set_written(now() - Duration::from_secs(13));
+        let observed = store.observed_record(id).unwrap();
+        assert_eq!(observed.state, State::Unknown);
+        assert!(observed.finished_at_ms.is_none());
         // Observation never rewrites the record.
         assert_eq!(store.record(id).unwrap().state, State::Stopping);
     }
