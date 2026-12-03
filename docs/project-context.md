@@ -38,6 +38,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- RELEASED  v0.1.12 on GitHub (prerelease) and crates.io
 |-- DEPLOYED  v0.1.12 website and installer verified against the release commit
 |-- VERIFIED  Four v0.1.12 native archives and installer with signed build provenance
+|-- TESTED    Fresh v0.1.12 crates.io install and lease expiry on macOS arm64
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
@@ -62,6 +63,9 @@ release archives were publicly downloadable.
 All 120 tests passed in the extracted crate on macOS arm64, and the public
 download matched the verified package byte for byte. Its registry SHA-256 is
 `c86e9ffdea8f4a01a4e2dbac5a14954f13dd3bd840da5a3e9602f11f4ece96ee`.
+A fresh `cargo install --locked` from crates.io on macOS arm64 passed an
+isolated smoke test. The running job reached `expired` with reason `deadline`
+in 5.2 seconds under a five-second lease. The command and its supervisors exited.
 [crates.io](https://crates.io/crates/proclease/0.1.12) ·
 [Publication commit](https://github.com/jaredchu/proclease/tree/crates-v0.1.12)
 
