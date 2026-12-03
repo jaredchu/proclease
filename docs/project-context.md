@@ -35,16 +35,37 @@ agents, including Vite and Next.js. [Usage and support](../README.md)
 
 ```text
 Goal: a usable CLI and shared skill with verifiable releases
-|-- RELEASED  v0.1.11 public beta on GitHub (prerelease) and v0.1.11 on crates.io
-|-- VERIFIED  Four native archives and signed build provenance
+|-- RELEASED  v0.1.12 on GitHub (prerelease) and crates.io
+|-- DEPLOYED  v0.1.12 website and installer verified against the release commit
+|-- VERIFIED  Four v0.1.12 native archives and installer with signed build provenance
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
-|-- CANDIDATE v0.1.12 beta pins and release notes prepared
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
 
-**Release.** [v0.1.11](https://github.com/jaredchu/proclease/releases/tag/v0.1.11)
+**v0.1.12 GitHub prerelease.** Published on 2026-12-03 from `c8dcb12`. All
+four native archives passed the release workflow. The archive checksums and
+build attestations for all four archives and the installer were verified.
+The macOS arm64 archive and installer passed isolated smoke tests.
+[GitHub prerelease](https://github.com/jaredchu/proclease/releases/tag/v0.1.12) ·
+[Release workflow](https://github.com/jaredchu/proclease/actions/runs/47031762608) ·
+[Release notes](releases/v0.1.12.md)
+
+**v0.1.12 website.** Website checks deployed `c8dcb12` from `main`. The
+live homepage, installer, and download selector matched the commit. All four
+release archives were publicly downloadable.
+[Website deployment](https://github.com/jaredchu/proclease/actions/runs/47033561296)
+
+**v0.1.12 crates.io.** The crate was published from `crates-v0.1.12` on
+2026-12-03. That tag and the binary release tag both point to `c8dcb12`.
+All 120 tests passed in the extracted crate on macOS arm64, and the public
+download matched the verified package byte for byte. Its registry SHA-256 is
+`c86e9ffdea8f4a01a4e2dbac5a14954f13dd3bd840da5a3e9602f11f4ece96ee`.
+[crates.io](https://crates.io/crates/proclease/0.1.12) ·
+[Publication commit](https://github.com/jaredchu/proclease/tree/crates-v0.1.12)
+
+**v0.1.11 beta.** [v0.1.11](https://github.com/jaredchu/proclease/releases/tag/v0.1.11)
 shipped as an experimental prerelease on 2026-11-25 and entered public beta
 on 2026-12-02. GitHub lists the release as a prerelease. It includes foreground
 signal handling, release provenance, lifecycle fixes and terminal-output
@@ -57,7 +78,7 @@ updated the skill's registry handoff and exact-ID cleanup guidance.
 [crates.io](https://crates.io/crates/proclease/0.1.11) ·
 [v0.1.10 publication](verification.md#v0110-publication-2026-11-22)
 
-**Beta validation.** The published v0.1.11 archives passed the scoped host CLI
+**v0.1.11 beta validation.** The published archives passed the scoped host CLI
 checks in both launch modes on native macOS arm64 and glibc Linux x86_64. The
 packaged skill also passed the detached Vite workflow in the tested macOS arm64
 Codex configuration, including fresh-session handoff after client cancellation
@@ -71,11 +92,6 @@ that the live files matched the commit.
 [Commit](https://github.com/jaredchu/proclease/commit/a503caa9b384e2dcbf30672459eb4fd3455747eb) ·
 [Rust checks](https://github.com/jaredchu/proclease/actions/runs/47024847319) ·
 [Website checks](https://github.com/jaredchu/proclease/actions/runs/47024847208)
-
-**v0.1.12 beta candidate.** The candidate brings the lifecycle fixes into the
-next binary release and updates the installer and website download pins. Native
-release builds and draft asset verification are pending. [Candidate notes](releases/v0.1.12.md) ·
-[Release procedure](releasing.md)
 
 **Concurrent foreground stops.** The source client joins the existing shutdown
 when a second stop receives an already-stopping reply. A regression test queues
