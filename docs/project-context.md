@@ -39,6 +39,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- VERIFIED  Four native archives and signed build provenance
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
+|-- CANDIDATE v0.1.12 beta pins and release notes prepared
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -70,6 +71,11 @@ that the live files matched the commit.
 [Commit](https://github.com/jaredchu/proclease/commit/a503caa9b384e2dcbf30672459eb4fd3455747eb) ·
 [Rust checks](https://github.com/jaredchu/proclease/actions/runs/47024847319) ·
 [Website checks](https://github.com/jaredchu/proclease/actions/runs/47024847208)
+
+**v0.1.12 beta candidate.** The candidate brings the lifecycle fixes into the
+next binary release and updates the installer and website download pins. Native
+release builds and draft asset verification are pending. [Candidate notes](releases/v0.1.12.md) ·
+[Release procedure](releasing.md)
 
 **Concurrent foreground stops.** The source client joins the existing shutdown
 when a second stop receives an already-stopping reply. A regression test queues
@@ -144,10 +150,10 @@ produces a per-job warning. The CLI regression checks that collection preserves
 the affected job, removes healthy overdue history, and permits an unrelated
 keyed launch. [Capture metadata](architecture.md#consistency-and-retry-semantics)
 
-**Onboarding.** The README and homepage put the v0.1.11 download, PATH and
-version check, first lease, and optional skill setup ahead of reference
-material. The live installer and first expiry check passed on both native beta
-CLI targets. [Website checks](../website/README.md#search-and-answer-engine-decisions) ·
+**v0.1.11 onboarding.** On 2026-12-02, the README and homepage moved the
+download, PATH and version checks, first lease, and optional skill setup
+ahead of reference material. The live v0.1.11 installer and first expiry check
+passed on both native beta CLI targets. [Website checks](../website/README.md#search-and-answer-engine-decisions) ·
 [GitHub discovery](github-discovery.md)
 
 **Earlier compatibility.** The real-agent checks covered v0.1.7 and source builds
