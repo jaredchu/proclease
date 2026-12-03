@@ -6,7 +6,7 @@ use crate::{
     clean, display, foreground, lifecycle,
     model::{duration_ms, now_ms, Launch, Mode, Record, State, MAX_LIFETIME_MS, SCHEMA_VERSION},
     print_record, readiness,
-    store::{atomic_json, Store},
+    store::Store,
     validate_label, view,
 };
 use anyhow::{bail, Result};
@@ -153,7 +153,7 @@ pub fn run(
         // Held through keeper startup: a failed keeper spawn is finalized
         // before another same-key run can observe the starting record.
         // Released before any readiness wait.
-        let _lock = store.lock()?;
+        let launch_lock = store.lock()?;
         let cleanup = store.prune_locked(false, None)?;
         for warning in cleanup.warnings {
             eprintln!("History cleanup: {}", clean(&warning));
@@ -213,10 +213,10 @@ pub fn run(
             // liveness pipe close and stops the job, unobserved.
             signals = Some(foreground::signals()?);
         }
-        let id = store.reserve()?;
         let created = now_ms();
-        let launch = Launch {
-            id: id.clone(),
+        debug_assert!(ttl <= MAX_LIFETIME_MS);
+        let (id, startup_token) = store.publish_launch(|id| Launch {
+            id,
             argv: command.clone(),
             cwd,
             owner: owner.clone(),
@@ -231,12 +231,15 @@ pub fn run(
             log_limit_bytes: *log_limit,
             mode,
             transport: mode.transport(),
-        };
-        debug_assert!(ttl <= MAX_LIFETIME_MS);
-        atomic_json(&store.job(&id)?.join("launch.json"), &launch)?;
-        store.save(&Record::new(&launch))?;
-        let session = lifecycle::start_keeper(store, &id, mode == Mode::Foreground)?;
-        (store.record(&id)?, false, session)
+        })?;
+        let (record, session) = lifecycle::start_keeper(
+            store,
+            &id,
+            &startup_token,
+            mode == Mode::Foreground,
+            launch_lock,
+        )?;
+        (record, false, session)
     };
     match (session, signals) {
         (Some(session), Some(signals)) => {
