@@ -41,6 +41,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- TESTED    Fresh v0.1.12 crates.io install and lease expiry on macOS arm64
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
+|-- SOURCE    Bulk stop awaits finalization with unreadable launch metadata
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -108,6 +109,12 @@ stop calls per trial returned `stopped`. [Control behavior](architecture.md#cons
 endpoint probe. Bulk dispatch also recognizes a terminal record published after
 an `unknown` selection. Two regression cases reproduced the false unverified
 result before the fix and passed on macOS arm64 afterward.
+An Ubuntu CI failure exposed a remaining case when `launch.json` is unreadable.
+Observation now shares bulk stop's 12-second fallback bound, giving the keeper
+time to save the terminal record after the socket closes. The new regression
+reproduced the failure before the fix and passed afterward on macOS arm64 and in
+a Linux arm64 container.
+[Ubuntu CI failure](https://github.com/jaredchu/proclease/actions/runs/47037000384/job/144015588519) ·
 [Observation and teardown](architecture.md#one-job-two-supervision-processes)
 
 **Startup observation.** A failed probe of a `starting` job triggers a fresh

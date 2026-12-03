@@ -832,18 +832,15 @@ impl Store {
     }
     /// Whether the last lifecycle write is recent enough that a healthy
     /// supervisor may still be finalizing: within the stop bound for this
-    /// job's grace (capped at `MAX_GRACE_MS`, plus 2s). Unreadable launch
-    /// metadata and a missing, unreadable or future write time fail closed.
+    /// job's grace (capped at `MAX_GRACE_MS`, plus 2s). Use the maximum grace
+    /// for unreadable launch metadata. The write time must be known and valid.
     fn within_finalization_window(&self, id: &str) -> bool {
-        let Ok(launch) = self.launch(id) else {
-            return false;
-        };
         let Some(written) = self.record_written_at(id) else {
             return false;
         };
         std::time::SystemTime::now()
             .duration_since(written)
-            .is_ok_and(|age| age <= crate::lifecycle::stop_bound(launch.grace_ms))
+            .is_ok_and(|age| age <= crate::lifecycle::stored_stop_bound(self, id))
     }
     pub fn list(&self) -> Result<(Vec<Record>, Vec<String>)> {
         let mut jobs = Vec::new();
