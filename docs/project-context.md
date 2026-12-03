@@ -38,7 +38,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- RELEASED  v0.1.11 public beta on GitHub (prerelease) and v0.1.11 on crates.io
 |-- VERIFIED  Four native archives and signed build provenance
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
-|-- FIXED     Stop, startup and interrupted launch handling in local source
+|-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -62,6 +62,14 @@ packaged skill also passed the detached Vite workflow in the tested macOS arm64
 Codex configuration, including fresh-session handoff after client cancellation
 and exit. The maintainer approved the beta for this verified scope on
 2026-12-02. [Verification](verification.md#v0111-scoped-beta-validation-2026-12-02)
+
+**Lifecycle fixes on main.** Commit `a503caa` reached `main` on 2026-12-03.
+Rust checks passed on Ubuntu and macOS, including installation from packaged
+source with Rust 1.89. Website checks passed, deployed the site, and verified
+that the live files matched the commit.
+[Commit](https://github.com/jaredchu/proclease/commit/a503caa9b384e2dcbf30672459eb4fd3455747eb) ·
+[Rust checks](https://github.com/jaredchu/proclease/actions/runs/47024847319) ·
+[Website checks](https://github.com/jaredchu/proclease/actions/runs/47024847208)
 
 **Concurrent foreground stops.** The source client joins the existing shutdown
 when a second stop receives an already-stopping reply. A regression test queues
