@@ -81,10 +81,10 @@ for tested platforms and signing limits.
 
 Building from source needs Rust 1.89 or newer; current stable Rust/Cargo is
 recommended. The prebuilt installer above does not need Rust. To install the
-published v0.1.11 CLI from crates.io:
+v0.1.12 CLI from crates.io:
 
 ```sh
-cargo install proclease --version 0.1.11 --locked
+cargo install proclease --version 0.1.12 --locked
 proclease --version
 ```
 
