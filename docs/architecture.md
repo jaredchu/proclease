@@ -50,14 +50,23 @@ Observers then report the job `unknown`, except as described under
 Startup failures before the service is spawned are launch failures. If the CLI
 cannot spawn the keeper, it records the committed job as `failed` while holding
 the launch lock; that record names no supervisor PID and can be collected as
-normal finished history. Guardian setup errors, such as a control-socket bind or
-capture-file failure, are recorded as `failed` with the original error, and `run`
-exits nonzero. Immediately before spawning the service, the guardian compares the
+normal finished history. If the keeper cannot spawn the guardian, it saves the
+original error in a `failed` record. Guardian setup errors, such as a control-socket
+bind or capture-file failure, also produce a `failed` record with the original
+error. If the launcher observes the keeper exit during startup, it rereads the
+record so `run` can report that failure and exit nonzero. If the launcher has
+reaped the keeper and the record is still `starting` with no saved PIDs, it
+records a failed launch. The keeper saves its PID before spawning a guardian,
+so this failure is eligible for normal history collection.
+Immediately before spawning the service, the guardian compares the
 persisted deadline with wall time. An overdue lease finishes `expired` without
 running the command. A deadline reached between that check and exec is enforced
-on the first supervision tick through the same group cleanup. A supervisor that
-exits, times out or never acknowledges startup is not treated as proof that no
-service started; that state remains `interrupted` or `unknown` and protected.
+on the first supervision tick through the same group cleanup. Startup timeouts
+and missing acknowledgements after the keeper claims the launch leave the
+record protected. Observation can report such jobs as `interrupted` or `unknown`.
+On a foreground startup error, the launcher releases the root lock before
+waiting for cleanup so the keeper can collect history and exit.
+Maintenance can recover a [published reservation whose keeper never claimed it](#consistency-and-retry-semantics).
 
 Both supervisors arm process-group cleanup immediately after spawning their child.
 Returning through a metadata read/write error or another post-spawn failure cannot
@@ -70,9 +79,18 @@ timeout and hold the lifecycle loop. Filesystem operations still depend on the
 underlying filesystem responding; a blocked filesystem is an untested limit.
 
 Only a running supervisor signals its own anchored group. CLI control never kills
-a PID read from persistent state. When control is unavailable, list may derive a
-terminal result for an already-stopping, now-absent group; otherwise it reports
-unverified state. Such observation never signals or adopts a process.
+a PID read from persistent state. When an endpoint probe fails, observation
+rereads the record. A terminal record published during the probe takes
+precedence. A record that advances from `starting` to `running` gets another
+probe within the original deadline. If the record still shows shutdown in
+progress, list can derive a terminal result when it verifies the group is
+absent. With an unavailable
+endpoint and group absence unverified, the job stays `stopping` while its last
+lifecycle write is within the job's grace (capped at 10 seconds) plus 2 seconds.
+After that window, bulk stop reports it as `unverified` and the job reads as
+`unknown`. Unreadable launch metadata and a missing, unreadable or future
+modification time also read as `unknown`. The saved record stays intact.
+Such observation never signals or adopts a process.
 
 <a id="boot-context-unreleased-source"></a>
 
@@ -140,24 +158,20 @@ See the [procfs mount options](https://man7.org/linux/man-pages/man5/procfs.5.ht
 
 Observers probe saved PIDs only when their own complete context matches. A
 mismatch, an unreadable context, or a Linux record written before this field
-fails closed. Resource metrics are `null`. A `stopping` job whose endpoint is
-unavailable is never derived finished. A healthy guardian's endpoint closes
-shortly before the keeper writes the final record, so the job stays `stopping`
-while its `record.json` was last written within the job's grace (capped at
-10 seconds) plus 2 seconds. Then it shows as `unknown`. Unreadable launch
-metadata and a missing, unreadable or future modification time show `unknown`
-at once. Either error names the connect failure kind and says that the saved
-PIDs belong to another or unverifiable PID context. Old records stay unchanged
-on disk. macOS records have no token and keep their existing behavior. None of
-these paths sends a signal. See [retention](#consistency-and-retry-semantics)
-for which finished records collection keeps.
+fails closed. Resource metrics are `null`. When the endpoint is unavailable,
+these `stopping` records follow the [same finalization window](#one-job-two-supervision-processes).
+The diagnostic names the probe failure kind and notes that the saved PIDs belong
+to another or unverifiable context. macOS records omit the PID context token.
+See [retention](#consistency-and-retry-semantics) for which finished records
+collection keeps.
 
-Before reserving a new job, `run` creates, binds and removes a temporary Unix
-socket in the state directory. It does this after any retained-key lookup, so
-`--reuse` remains read-only. If the socket step fails, `run` exits nonzero and
-records no job, so the retry key stays unused. A denial names the step and says
-that ProcLease requires a Unix-domain control socket. The guardian's own bind
-failure adds the same note. Neither message suggests widening a sandbox.
+Before reserving a new detached job, `run` creates, binds and removes a
+temporary Unix socket in the state directory. It does this after any retained-key
+lookup, so `--reuse` remains read-only. If the socket step fails, `run` exits
+nonzero and records no job, so the retry key stays unused. A denial names the step and says
+that only detached ProcLease jobs require a Unix-domain control socket. The
+guardian's own bind failure also names detached mode. Neither message suggests
+widening a sandbox.
 Foreground jobs skip this probe; see below.
 
 <a id="foreground-sessions-unreleased-source"></a>
@@ -193,8 +207,9 @@ guardian reads the stop flag after observing end-of-file, so an orderly stop is
 never mistaken for lost supervision. A pipe that closes without the byte, or
 carries any other byte to the guardian, is still lost supervision.
 If the guardian has not exited within the stop bound, the keeper kills the
-group that its unreaped guardian still anchors. The pipe closes however `run`
-ends, including SIGKILL. On SIGINT, SIGTERM or SIGHUP, `run` writes the stop
+group that its unreaped guardian still anchors. After that kill, the keeper
+proceeds to reap the guardian and finalize the record. The pipe closes however
+`run` ends, including SIGKILL. On SIGINT, SIGTERM or SIGHUP, `run` writes the stop
 request (a single byte that cannot block on that otherwise empty pipe), closes
 the pipe itself and waits up to the stop bound plus 3 seconds before exiting with
 128 + the signal number. That path takes no report lock and writes nothing
@@ -282,7 +297,22 @@ service.
 ## Consistency and retry semantics
 
 A root advisory lock serializes launch reservations. A unique 12-hex-digit ID
-names each job. Explicit retry keys match a launch-context fingerprint covering
+names each job. ProcLease writes `launch.json`, the initial `record.json` and
+`startup.json` in a private staging directory. It publishes the directory
+atomically and syncs the state directory before starting the keeper. An interruption before publication
+leaves the retry key available. Maintenance removes abandoned staging directories
+under the launch lock. If syncing the published directory entry fails, ProcLease
+records a failed launch before returning the error. The keeper locks `startup.json`
+and checks its reservation token before saving its PID. It can spawn the guardian
+once that write completes. If the launcher is gone and the keeper has yet to
+claim the reservation, collection takes the same gate under the root lock and
+quarantines the directory. A delayed keeper checks the token again after taking
+the gate, so it cannot start after recovery or use a replacement with the same
+short ID. An ordinary retry can then launch once. Collection preserves a
+reservation with malformed gate data and ambiguous reservations from older
+builds without a gate.
+
+Explicit retry keys match a launch-context fingerprint covering
 the argument vector, canonical directory and environment, plus owner/task fields.
 The fingerprint hashes typed cwd, argv and environment sections with element
 counts and byte lengths, so moving text between arguments and environment changes
@@ -305,6 +335,7 @@ provably empty reservations, or those containing only private generated atomic-w
 temporary files, are skipped without deletion. Existing launch metadata
 identifies relevant keys even when an unrelated record is damaged; ambiguous
 unreadable launch metadata still blocks resolution to avoid duplicate launches.
+A published job directory with a missing companion record is also ambiguous.
 
 The guardian serializes stop/extend requests. Extension is additive and bounded
 by 24 hours from creation. A request at or after expiry cannot revive the job.
@@ -333,7 +364,8 @@ History retention keeps confirmed finished jobs for at most 24 hours and caps
 them at the newest 100. Launches, list/watch, job completion and explicit `prune`
 perform opportunistic collection under the root launch lock. No idle background
 service is added. Active/unknown records and missing completion timestamps are
-protected. Only the keeper's final write can set `finalized_by_keeper`
+protected except when the keeper never claimed a reservation or earlier-boot
+evidence establishes that supervision ended. Only the keeper's final write can set `finalized_by_keeper`
 (records written before v0.1.8 never have it). That write happens after the keeper has killed the
 guardian's group, reaped the guardian, accounted for capture and removed the
 socket, so no lifecycle writer remains. The final write alone does not prove
@@ -379,9 +411,12 @@ any control and collection defers with a warning. Dry runs take no lock. The
 protection is global rather than per job: during a bulk stop, unrelated finished
 history can temporarily exceed the bound. The root launch lock is never held
 across control or waiting, and keeper process cleanup never waits for this lock.
-Repeated stop while stopping polls existing state instead of waiting for an idle
-shutdown socket. A transport failure racing with shutdown is reconciled against
-the latest record; extensions are never automatically replayed.
+Repeated stop while stopping polls existing state, so it can proceed while the
+shutdown socket is idle. When two foreground stops reach the same file-control
+batch, the client receiving `job is already stopping` with a `stopping` record
+waits for the shutdown already in progress. A transport failure racing with
+shutdown is reconciled against the latest record. Extensions are never
+automatically replayed.
 
 Bulk stop (`stop --all`) is a client-side fan-out over the same
 per-job sockets, not a new service. It takes the root launch lock only while
@@ -393,13 +428,14 @@ A record is addressed only by its directory: one whose
 embedded ID differs is rejected as unreadable, so it cannot redirect selection,
 observation or control to another job. Up to 8 workers send Stop. Each `starting`
 job is polled for about 6 seconds until running, and each job gets at most two
-exchanges; a repeated Stop to a job already stopping is answered with an error and
-changes nothing. Then all dispatched jobs are polled together, each until its grace
+exchanges. A reply that shutdown is already in progress leads to the same wait.
+Then all dispatched jobs are polled together, each until its grace
 (capped at the 10-second `run` maximum, whatever the launch metadata says) plus 2
 seconds. Unreadable launch metadata uses that cap and affects only its own job.
-Unknown jobs and unreadable records are reported, never signalled, and make the
-command exit nonzero. This avoids sequential per-job waiting but is not atomic:
-each group still stops on its own supervisor's schedule.
+For a job selected as `unknown`, dispatch checks for a saved terminal record
+without contacting the endpoint. Jobs that remain unverified and unreadable
+records make the command exit nonzero. Each group stops on its own supervisor's
+schedule.
 
 Client socket operations use non-blocking sockets with absolute deadlines rather
 than per-read timeouts, which a peer trickling bytes could renew indefinitely.
@@ -414,7 +450,9 @@ Output capture latches a private one-byte `capture.status` marker before
 discarding overflow. The already-open descriptor remains usable during a directory
 permission failure, and the keeper/CLI merge the marker into final/read status.
 This accounts for output emitted after TERM without making the guardian perform
-its final capture snapshot before the grace period.
+its final capture snapshot before the grace period. Readers use a nonblocking
+open and require a regular file. If reading `capture.status` fails, collection
+warns, preserves the affected job, and proceeds with other jobs.
 
 <a id="readiness-observation-unreleased-source"></a>
 <a id="readiness-observation-v016-and-later"></a>

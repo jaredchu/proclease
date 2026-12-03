@@ -246,9 +246,12 @@ unavailable values are `null`. An unavailable group has `resources: null`.
   policy. Reuse the same key unchanged. Adding a key later does not identify an
   earlier keyless job. A retained retry never renews or resurrects a job; a different
   context is rejected. A retry of a failed launch returns that `failed` record and
-  exits nonzero. Empty interrupted-launch reservations and those containing
-  only private generated atomic-write temporary files are ignored without deleting
-  state; unreadable/ambiguous launch metadata still fails closed.
+  exits nonzero. ProcLease publishes the launch metadata together. If interrupted
+  before publication or before the keeper claims the launch, an ordinary retry
+  can use the key again once collection has cleared the abandoned reservation.
+  Older empty interrupted-launch reservations and those containing only private
+  generated atomic-write temporary files are ignored without deleting state.
+  Unreadable or ambiguous launch metadata still fails closed.
 - A rejected keyed retry names the differing
   fields (`command`, `directory`, `owner`, `task`, `name`, `url`, `ttl`, `grace`,
   `log limit` or `environment`), never their values. Some agent hosts change
@@ -267,8 +270,10 @@ unavailable values are `null`. An unavailable group has `resources: null`.
   a parser error. The
   [compatibility matrix](https://github.com/jaredchu/proclease/blob/main/docs/agent-compatibility.md#fixed-workflow-results)
   records the agent profiles in which this retry was tested.
-- Stop during shutdown returns lifecycle state; extension of a stopping job is
-  rejected. If a response is lost, inspect `list` before retrying an operation.
+- Single-job `stop` prints the observed record and exits 1 if the state becomes
+  `unknown` while waiting for shutdown. A `stopping` record can still accompany
+  exit status 0. Extending a stopping job is rejected. If a response is lost,
+  inspect `list` before retrying an operation.
 
 <a id="bulk-stop-unreleased-source"></a>
 
@@ -371,9 +376,11 @@ Confirmed finished metadata and logs are automatically removed after **24 hours*
 or beyond the **100 newest finished jobs**, whichever comes first. Collection runs
 on `run`, `list`, each `watch` refresh and job completion. Without CLI activity or
 job completion, overdue history is collected on the next use; there is no separate
-background cleanup service. Active jobs, unverified state and jobs whose supervisors
-cannot be verified absent are preserved. A job whose own keeper observed the
-managed process group absent before writing its final record is collected under
+background cleanup service. Collection also clears interrupted launches whose
+keeper never claimed them, releasing their keys before the finished-history limits.
+It preserves active jobs and records whose supervision remains uncertain.
+A job whose own keeper observed the managed process group absent before
+writing its final record is collected under
 these limits without checking saved PIDs, so history stays bounded after a
 reboot or PID-namespace change. Filesystem errors defer deletion with a warning,
 so protected or failed-cleanup data can exceed the normal history bound.

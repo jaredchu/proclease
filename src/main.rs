@@ -64,7 +64,7 @@ enum Commands {
         #[arg(long, help = "Include sampled CPU/RSS metrics in JSON output")]
         resources: bool,
     },
-    /// Remove confirmed finished history older than 24h or beyond the newest 100.
+    /// Clear abandoned launches and remove finished history older than 24h or beyond the newest 100.
     Prune {
         #[arg(long, help = "Show what would be removed without deleting anything")]
         dry_run: bool,
@@ -121,7 +121,11 @@ enum Commands {
         once: bool,
     },
     #[command(name = "__keeper", hide = true)]
-    Keeper { id: String },
+    Keeper {
+        id: String,
+        #[arg(long)]
+        startup_token: Option<String>,
+    },
     #[command(name = "__guard", hide = true)]
     Guard { id: String },
 }
@@ -363,7 +367,9 @@ fn dispatch(cli: &Cli) -> Result<i32> {
             .unwrap_or_else(default_state)?,
     )?;
     match &cli.command {
-        Commands::Keeper { id } => lifecycle::keeper(&store, id)?,
+        Commands::Keeper { id, startup_token } => {
+            lifecycle::keeper(&store, id, startup_token.as_deref())?
+        }
         Commands::Guard { id } => lifecycle::guard(&store, id)?,
         Commands::Run(args) => return run::run(&store, args, cli.json, cli.color),
         Commands::Prune { dry_run } => {
@@ -378,9 +384,9 @@ fn dispatch(cli: &Cli) -> Result<i32> {
                 );
             } else {
                 if *dry_run {
-                    println!("Would remove {} finished jobs.", report.candidates.len());
+                    println!("Would remove {} job records.", report.candidates.len());
                 } else {
-                    println!("Removed {} finished jobs.", report.removed.len());
+                    println!("Removed {} job records.", report.removed.len());
                 }
                 for id in &report.candidates {
                     println!("{id}");
@@ -462,6 +468,7 @@ fn dispatch(cli: &Cli) -> Result<i32> {
         Commands::Stop { id: Some(id), .. } => {
             let record = lifecycle::control(&store, id, Control::Stop)?;
             print_record(&record, false, cli.json, cli.color)?;
+            return Ok(if record.state == State::Unknown { 1 } else { 0 });
         }
         Commands::Stop {
             id: None,

@@ -129,8 +129,8 @@ impl Fixture {
             ],
         );
     }
-    /// Commit a launch exactly as `run` does before starting its keeper, with
-    /// the persisted lease shifted to begin at `created`.
+    /// Seed the metadata of a launch before its keeper starts, with the
+    /// persisted lease shifted to begin at `created`.
     fn seed_starting(&self, id: &str, record: &Value, launch: &Value, created: u64) {
         let ttl =
             launch["expires_at_ms"].as_u64().unwrap() - launch["created_at_ms"].as_u64().unwrap();
@@ -146,6 +146,7 @@ impl Fixture {
             ("state", serde_json::json!("starting")),
             ("keeper_pid", serde_json::json!(0)),
             ("logs_truncated", serde_json::json!(false)),
+            ("finalized_by_keeper", serde_json::json!(false)),
         ] {
             record[field] = value;
         }
@@ -153,6 +154,9 @@ impl Fixture {
             "reason",
             "guardian_pid",
             "command_pid",
+            "pid_context",
+            "machine_context",
+            "boot_context",
             "exit_code",
             "finished_at_ms",
             "error",
@@ -287,10 +291,16 @@ fn supervisors_of(root: &std::path::Path) -> Vec<u32> {
             let cmd = process.cmd();
             process.status() != ProcessStatus::Zombie
                 && process.thread_kind().is_none()
-                && cmd.len() == 5
+                && cmd.len() >= 5
                 && cmd[1] == "--state-dir"
                 && root == std::path::Path::new(&cmd[2])
-                && (cmd[3] == "__keeper" || cmd[3] == "__guard")
+                && match cmd[3].to_str() {
+                    Some("__keeper") => {
+                        cmd.len() == 5 || (cmd.len() == 7 && cmd[5] == "--startup-token")
+                    }
+                    Some("__guard") => cmd.len() == 5,
+                    _ => false,
+                }
         })
         .map(|(pid, _)| pid.as_u32())
         .collect();
@@ -857,6 +867,78 @@ fn failed_history_deletion_is_quarantined_and_does_not_block_keyed_launches() {
 }
 
 #[test]
+fn capture_status_fifo_does_not_block_prune_or_keyed_launch() {
+    use std::{
+        ffi::CString,
+        os::unix::{ffi::OsStrExt, fs::FileTypeExt},
+        process::Stdio,
+    };
+
+    let fixture = Fixture::new();
+    let (record, launch) = fixture.finished_template();
+    let damaged_id = "000000000001";
+    let healthy_id = "000000000002";
+    fixture.seed_history(damaged_id, &record, &launch, 1);
+    fixture.seed_history(healthy_id, &record, &launch, 1);
+    let capture = fixture.state.join(damaged_id).join("capture.status");
+    let path = CString::new(capture.as_os_str().as_bytes()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
+
+    let call = |args: &[&str]| {
+        let mut child = ReapedChild(
+            fixture
+                .command(args)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while child.0.try_wait().unwrap().is_none() {
+            if Instant::now() >= deadline {
+                // Let fixture teardown list the registry after reaping the child.
+                fs::remove_file(&capture).unwrap();
+                panic!("{args:?} blocked on capture.status");
+            }
+            thread::sleep(Duration::from_millis(35));
+        }
+        child.finish()
+    };
+
+    let output = call(&["prune"]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let report = parse(&output);
+    assert_eq!(report["removed"], serde_json::json!([healthy_id]));
+    let warnings = report["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{report}");
+    let warning = warnings[0].as_str().unwrap();
+    assert!(warning.contains(damaged_id), "{warning}");
+    assert!(
+        warning.contains("capture.status must be a regular file"),
+        "{warning}"
+    );
+    assert!(fs::symlink_metadata(&capture)
+        .unwrap()
+        .file_type()
+        .is_fifo());
+
+    let output = call(&[
+        "run",
+        "--key",
+        "after-damaged-capture-status",
+        "--grace",
+        "100ms",
+        "--",
+        "/bin/sleep",
+        "30",
+    ]);
+    assert!(output.status.success(), "{}", describe(&output));
+    let next = parse(&output);
+    assert_eq!(next["reused"], false);
+    assert_eq!(next["job"]["state"], "running");
+}
+
+#[test]
 fn teardown_waits_for_keeper_finalization_before_removing_state() {
     let fixture = Fixture::new();
     let launched = fixture.call(&[
@@ -1067,7 +1149,7 @@ fn legacy_interrupted_history_hides_only_after_verified_supervisor_absence() {
         assert!(!jobs.iter().any(|j| j["id"] == "000000000001"));
         assert!(jobs
             .iter()
-            .any(|j| j["id"] == "000000000003" && j["state"] == "stopping"));
+            .any(|j| j["id"] == "000000000003" && j["state"] == "unknown"));
     }
     assert_eq!(
         fixture.call(&["list", "--all"])["jobs"]
@@ -1941,15 +2023,15 @@ fn foreign_pid_context_is_never_probed_inferred_finished_or_collected() {
     }
 }
 
-/// Play a healthy supervisor of a seeded job whose saved PID context stays
+/// Simulate a supervisor of a seeded job whose saved PID context stays
 /// foreign throughout shutdown. It ignores availability probes, accepts one
-/// Stop, saves `stopping`, then closes its endpoint as an exiting guardian
-/// does, and writes the keeper's final record only `delay` later.
+/// Stop, saves `stopping`, then closes its endpoint. If `finalize_after` is
+/// absent, the last write is aged to model a shutdown past its finalization window.
 fn foreign_supervisor(
     record_path: PathBuf,
     socket: PathBuf,
     mut record: Value,
-    delay: Duration,
+    finalize_after: Option<Duration>,
 ) -> thread::JoinHandle<()> {
     use std::io::{Read, Write};
     let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
@@ -1997,6 +2079,14 @@ fn foreign_supervisor(
             record["state"] = serde_json::json!("stopping");
             record["reason"] = serde_json::json!("requested");
             save(&record);
+            if finalize_after.is_none() {
+                fs::File::options()
+                    .write(true)
+                    .open(&record_path)
+                    .unwrap()
+                    .set_modified(SystemTime::now() - Duration::from_secs(60))
+                    .unwrap();
+            }
             let mut reply = serde_json::to_vec(&serde_json::json!({
                 "record": record,
                 "error": null,
@@ -2008,11 +2098,13 @@ fn foreign_supervisor(
         }
         // The guardian's group is killed: its endpoint refuses connections.
         drop(listener);
-        thread::sleep(delay);
-        record["state"] = serde_json::json!("stopped");
-        record["finished_at_ms"] = serde_json::json!(now_ms());
-        record["finalized_by_keeper"] = serde_json::json!(true);
-        save(&record);
+        if let Some(delay) = finalize_after {
+            thread::sleep(delay);
+            record["state"] = serde_json::json!("stopped");
+            record["finished_at_ms"] = serde_json::json!(now_ms());
+            record["finalized_by_keeper"] = serde_json::json!(true);
+            save(&record);
+        }
     })
 }
 
@@ -2052,7 +2144,7 @@ fn stop_waits_for_final_record_when_pid_context_stays_foreign() {
             dir.join("record.json"),
             dir.join("ctl.sock"),
             record,
-            Duration::from_millis(120),
+            Some(Duration::from_millis(120)),
         )
     };
     let persisted = |id: &str| -> Value {
@@ -2090,6 +2182,47 @@ fn stop_waits_for_final_record_when_pid_context_stays_foreign() {
     for id in ["0000000000c2", "0000000000c3"] {
         assert_eq!(persisted(id)["pid_context"], FOREIGN_PID_CONTEXT);
     }
+}
+
+#[test]
+fn single_stop_exits_nonzero_when_the_final_state_is_unknown() {
+    let fixture = Fixture::new();
+    let (mut record, mut launch) = fixture.finished_template();
+    let id = "0000000000c4";
+    launch["id"] = serde_json::json!(id);
+    for (field, value) in [
+        ("id", serde_json::json!(id)),
+        ("state", serde_json::json!("running")),
+        ("reason", Value::Null),
+        ("exit_code", Value::Null),
+        ("finished_at_ms", Value::Null),
+        ("pid_context", serde_json::json!(FOREIGN_PID_CONTEXT)),
+        ("finalized_by_keeper", serde_json::json!(false)),
+    ] {
+        record[field] = value;
+    }
+    fixture.seed_files(
+        id,
+        &[
+            ("record.json", serde_json::to_vec(&record).unwrap()),
+            ("launch.json", serde_json::to_vec(&launch).unwrap()),
+        ],
+    );
+    let dir = fixture.state.join(id);
+    let supervisor =
+        foreign_supervisor(dir.join("record.json"), dir.join("ctl.sock"), record, None);
+    let output = fixture.command(&["stop", id]).output().unwrap();
+    supervisor.join().unwrap();
+
+    let result = parse(&output);
+    assert_eq!(result["job"]["id"], id, "{result}");
+    assert_eq!(result["job"]["state"], "unknown", "{result}");
+    assert_eq!(result["job"]["reason"], "requested", "{result}");
+    assert!(result["job"]["error"]
+        .as_str()
+        .unwrap()
+        .contains("cleanup is not verified"));
+    assert_eq!(output.status.code(), Some(1), "{result}");
 }
 
 #[test]
@@ -2174,6 +2307,7 @@ fn denied_control_socket_launches_nothing_and_keeps_the_key_unused() {
     assert!(
         error.contains("cannot bind a Unix control socket in the state directory")
             && error.contains("Access was denied")
+            && error.contains("Only detached ProcLease jobs require a Unix-domain control socket")
             && error.contains("nothing was launched and no job was recorded"),
         "{error}"
     );
@@ -2809,6 +2943,144 @@ fn guardian_setup_failure_is_a_failed_launch() {
 }
 
 #[test]
+fn ordinary_retry_releases_a_launch_interrupted_before_keeper_claim() {
+    use std::{
+        ffi::CString,
+        io::Read,
+        os::unix::{ffi::OsStrExt, fs::PermissionsExt},
+        process::Stdio,
+    };
+
+    let fixture = Fixture::new();
+    let marker = fixture.dir.path().join("started");
+    let args = [
+        "run",
+        "--ttl",
+        "30s",
+        "--grace",
+        "100ms",
+        "--key",
+        "pre-claim-interruption",
+        "--",
+        "/bin/sh",
+        "-c",
+        "echo started >> \"$1\"",
+        "test-service",
+        marker.to_str().unwrap(),
+    ];
+    let (record, launch) = fixture.template(&args);
+    fs::remove_file(&marker).unwrap();
+    let id = "0000000000e3";
+    let token = "00000000000000000000000000000001";
+    let seed = |token: &str| {
+        fixture.seed_starting(id, &record, &launch, now_ms() - 6_000);
+        let gate = fixture.state.join(id).join("startup.json");
+        fs::write(&gate, serde_json::to_vec(token).unwrap()).unwrap();
+        fs::set_permissions(gate, fs::Permissions::from_mode(0o600)).unwrap();
+    };
+    seed(token);
+
+    // Invalid metadata must release both locks promptly even if opening the
+    // path as a regular file would wait indefinitely for a FIFO writer.
+    let launch_path = fixture.state.join(id).join("launch.json");
+    let saved_launch = fs::read(&launch_path).unwrap();
+    fs::remove_file(&launch_path).unwrap();
+    let path = CString::new(launch_path.as_os_str().as_bytes()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
+    let mut prune = ReapedChild(
+        fixture
+            .command(&["prune"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let status = loop {
+        let status = prune.0.try_wait().unwrap();
+        if status.is_some() || Instant::now() >= deadline {
+            break status;
+        }
+        thread::sleep(Duration::from_millis(10));
+    };
+    // Restore the valid file before asserting the result, so fixture teardown
+    // can still list the registry if this check detects a blocked prune.
+    fs::remove_file(&launch_path).unwrap();
+    fs::write(&launch_path, saved_launch).unwrap();
+    assert_eq!(
+        status.expect("prune blocked on launch metadata").code(),
+        Some(1)
+    );
+    let mut stdout = String::new();
+    prune
+        .0
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut stdout)
+        .unwrap();
+    let report: Value = serde_json::from_str(&stdout).unwrap();
+    assert!(report["removed"].as_array().unwrap().is_empty());
+    assert!(report["warnings"][0]
+        .as_str()
+        .unwrap()
+        .contains("must be a regular file"));
+
+    // A valid prefix followed by excess data cannot authorize removal.
+    let gate = fixture.state.join(id).join("startup.json");
+    let mut malformed = serde_json::to_vec(token).unwrap();
+    malformed.extend_from_slice(b"  garbage");
+    fs::write(&gate, malformed).unwrap();
+    let output = fixture.command(&["prune"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let prune = parse(&output);
+    assert!(prune["removed"].as_array().unwrap().is_empty());
+    assert!(prune["warnings"][0]
+        .as_str()
+        .unwrap()
+        .contains("token is too large"));
+    let retained = fixture.call(&args);
+    assert_eq!(retained["reused"], true);
+    assert_eq!(retained["job"]["id"], id);
+    assert_eq!(retained["job"]["state"], "unknown");
+    assert!(!marker.exists());
+    fs::write(&gate, serde_json::to_vec(token).unwrap()).unwrap();
+
+    let mut reuse = vec!["run", "--reuse"];
+    reuse.extend_from_slice(&args[1..]);
+    let output = fixture.command(&reuse).output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(parse(&output)["error"]
+        .as_str()
+        .unwrap()
+        .contains("no retained job"));
+    assert!(!marker.exists());
+    assert!(!fixture.state.join(id).exists());
+
+    // Even if the same short ID is allocated again, a late keeper from the
+    // earlier attempt cannot claim the replacement or start its command.
+    seed("00000000000000000000000000000002");
+    let late = fixture
+        .command(&["__keeper", id, "--startup-token", token])
+        .output()
+        .unwrap();
+    assert_eq!(late.status.code(), Some(1), "{late:?}");
+    assert!(parse(&late)["error"]
+        .as_str()
+        .unwrap()
+        .contains("reservation is unavailable"));
+    assert!(!marker.exists());
+
+    let started = fixture.call(&args);
+    assert_eq!(started["reused"], false);
+    let new_id = started["job"]["id"].as_str().unwrap();
+    assert_eq!(fixture.terminal(new_id)["state"], "exited");
+    let retry = fixture.call(&args);
+    assert_eq!(retry["reused"], true);
+    assert_eq!(retry["job"]["id"], new_id);
+    assert_eq!(fs::read_to_string(&marker).unwrap(), "started\n");
+}
+
+#[test]
 fn unspawned_keeper_is_a_failed_collectable_launch_but_uncertain_startup_is_kept() {
     use std::os::unix::process::CommandExt;
     // Root bypasses the process limit used to make the keeper spawn fail.
@@ -3189,6 +3461,61 @@ fn bulk_stop_reports_unverified_and_unreadable_records_but_stops_the_rest() {
     // Teardown must not try to manage the seeded records.
     fs::remove_dir_all(fixture.state.join(unknown)).unwrap();
     fs::remove_dir_all(fixture.state.join(corrupt)).unwrap();
+}
+
+#[test]
+fn abandoned_stopping_job_is_unverified_on_repeated_bulk_stops() {
+    let fixture = Fixture::new();
+    let (mut record, mut launch) = fixture.finished_template();
+    let id = "0000000000ac";
+    launch["id"] = serde_json::json!(id);
+    record["id"] = serde_json::json!(id);
+    record["state"] = serde_json::json!("stopping");
+    record["reason"] = serde_json::json!("requested");
+    record["guardian_pid"] = Value::Null;
+    record["command_pid"] = Value::Null;
+    record["exit_code"] = Value::Null;
+    record["finished_at_ms"] = Value::Null;
+    record["finalized_by_keeper"] = serde_json::json!(false);
+    let persisted = serde_json::to_vec(&record).unwrap();
+    fixture.seed_files(
+        id,
+        &[
+            ("record.json", persisted.clone()),
+            ("launch.json", serde_json::to_vec(&launch).unwrap()),
+        ],
+    );
+
+    // A fresh stopping record can still be waiting for its keeper's write.
+    assert_eq!(fixture.job(id)["state"], "stopping");
+    let path = fixture.state.join(id).join("record.json");
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(60))
+        .unwrap();
+
+    // The endpoint is gone and the group cannot be checked. Both invocations
+    // must report the uncertainty, instead of entering the shutdown wait.
+    for _ in 0..2 {
+        let (ok, result) = fixture.bulk(&[]);
+        assert!(!ok, "{result}");
+        assert_eq!(result["warnings"], serde_json::json!([]));
+        let jobs = result["results"].as_array().unwrap();
+        assert_eq!(jobs.len(), 1, "{result}");
+        let job = &jobs[0];
+        assert_eq!(job["id"], id);
+        assert_eq!(job["status"], "unverified", "{result}");
+        assert_eq!(job["selected_state"], "unknown");
+        assert_eq!(job["job"]["state"], "unknown");
+        assert!(job["job"]["finished_at_ms"].is_null());
+    }
+    assert_eq!(fs::read(&path).unwrap(), persisted);
+    assert!(fixture.call(&["prune", "--dry-run"])["candidates"]
+        .as_array()
+        .unwrap()
+        .is_empty());
 }
 
 #[test]

@@ -2,7 +2,7 @@ use crate::{
     model::{
         extend_deadline, now_ms, Control, Launch, Mode, Reason, Record, Reply, State, Transport,
     },
-    store::{RetentionGuard, Store},
+    store::{unclaimed_startup, RetentionGuard, Store},
 };
 use anyhow::{bail, Context, Result};
 use std::{
@@ -24,6 +24,7 @@ use std::{
 };
 
 const TICK: Duration = Duration::from_millis(25);
+const ALREADY_STOPPING: &str = "job is already stopping";
 
 /// The one byte a liveness pipe carries: an orderly stop request, written just
 /// before the pipe is closed. `run --foreground` sends it to the keeper on an
@@ -52,6 +53,7 @@ struct CleanupOnDrop {
     pgid: u32,
     grace: Duration,
     armed: bool,
+    kill_sent: bool,
 }
 
 impl CleanupOnDrop {
@@ -60,10 +62,17 @@ impl CleanupOnDrop {
             pgid,
             grace: grace_duration(grace_ms),
             armed: true,
+            kill_sent: false,
         }
     }
     fn disarm(&mut self) {
         self.armed = false;
+    }
+
+    fn kill_group(&mut self) -> Result<()> {
+        signal_group(self.pgid, libc::SIGKILL)?;
+        self.kill_sent = true;
+        Ok(())
     }
 }
 
@@ -71,9 +80,11 @@ impl Drop for CleanupOnDrop {
     fn drop(&mut self) {
         if self.armed {
             // Neither a failed state write nor a failed TERM may skip KILL.
-            let _ = signal_group(self.pgid, libc::SIGTERM);
-            thread::sleep(self.grace);
-            if let Err(error) = signal_group(self.pgid, libc::SIGKILL) {
+            if !self.kill_sent {
+                let _ = signal_group(self.pgid, libc::SIGTERM);
+                thread::sleep(self.grace);
+            }
+            if let Err(error) = self.kill_group() {
                 eprintln!("group cleanup could not be verified: {error:#}");
             }
         }
@@ -109,8 +120,7 @@ pub struct ForegroundSession {
 }
 
 impl ForegroundSession {
-    /// Whether the keeper has exited (and is now reaped). The keeper exits
-    /// only after its final lifecycle write.
+    /// Whether the keeper has exited (and is now reaped).
     pub fn keeper_exited(&mut self) -> Result<bool> {
         if self.finished {
             return Ok(true);
@@ -175,15 +185,18 @@ enum Keeper {
     Foreground(ForegroundSession),
 }
 
-/// Called with the root launch lock held, after launch metadata is committed.
+/// Takes the held root launch lock after launch metadata is committed.
 /// A foreground launch returns the session that holds the keeper's liveness
 /// pipe; if startup fails, dropping that session ends the job (bounded).
 pub fn start_keeper(
     store: &Store,
     id: &str,
+    startup_token: &str,
     foreground: bool,
-) -> Result<Option<ForegroundSession>> {
+    launch_lock: File,
+) -> Result<(Record, Option<ForegroundSession>)> {
     let spawned = internal(store, "__keeper", id).and_then(|mut command| {
+        command.args(["--startup-token", startup_token]);
         command.stdin(if foreground {
             Stdio::piped()
         } else {
@@ -198,29 +211,21 @@ pub fn start_keeper(
             // No keeper process exists, so neither a guardian nor the command
             // can have started. Finish the committed record under the launch
             // lock; a retry then sees a failed launch rather than an unknown one.
-            let finalized = (|| -> Result<()> {
-                let mut record = store.record(id)?;
-                if record.state != State::Starting
-                    || record.keeper_pid != 0
-                    || record.guardian_pid.is_some()
-                    || record.command_pid.is_some()
-                {
-                    bail!("unexpected lifecycle state after failed supervisor spawn");
-                }
-                record.reason = Some(Reason::LaunchFailed);
-                record.error = Some(format!("{error:#}"));
-                record.finish();
-                store.save(&record)
-            })();
+            let finalized = store.record(id).and_then(|record| {
+                record_unstarted_launch_failure(store, record, &format!("{error:#}"))
+            });
             return match finalized {
-                Ok(()) => Ok(None),
+                Ok(true) => Ok((store.record(id)?, None)),
+                Ok(false) => Err(error.context(
+                    "failed launch was not recorded: unexpected lifecycle state after failed supervisor spawn",
+                )),
                 Err(save) => {
                     Err(error.context(format!("failed launch was not recorded: {save:#}")))
                 }
             };
         }
     };
-    let mut keeper = if foreground {
+    let keeper = if foreground {
         let mut keeper = keeper;
         let liveness = keeper.stdin.take();
         let grace_ms = store
@@ -236,23 +241,73 @@ pub fn start_keeper(
     } else {
         Keeper::Detached(keeper)
     };
-    let started = Instant::now();
-    loop {
-        let record = store.record(id)?;
-        if record.state != State::Starting {
-            return Ok(match keeper {
-                Keeper::Foreground(session) => Some(session),
-                Keeper::Detached(_) => None,
-            });
-        }
-        let exited = match &mut keeper {
+    finish_keeper_startup(store, id, keeper, launch_lock)
+}
+
+fn finish_keeper_startup(
+    store: &Store,
+    id: &str,
+    mut keeper: Keeper,
+    launch_lock: File,
+) -> Result<(Record, Option<ForegroundSession>)> {
+    let startup = wait_for_keeper_startup(store, id, || {
+        Ok(match &mut keeper {
             Keeper::Foreground(session) => session
                 .keeper_exited()?
                 .then(|| "exit status unavailable".to_owned()),
             Keeper::Detached(child) => child.try_wait()?.map(|status| status.to_string()),
-        };
-        if let Some(status) = exited {
-            bail!("supervisor exited during startup: {status}");
+        })
+    })
+    .and_then(|()| store.record(id));
+    // An error drops the foreground session and waits for the keeper. The
+    // keeper collects history under the root lock before it can exit.
+    drop(launch_lock);
+    let record = startup?;
+    let session = match keeper {
+        Keeper::Foreground(session) => Some(session),
+        Keeper::Detached(_) => None,
+    };
+    Ok((record, session))
+}
+
+/// Called under the launch lock when spawning the keeper failed or it was reaped.
+fn record_unstarted_launch_failure(store: &Store, mut record: Record, error: &str) -> Result<bool> {
+    if !unclaimed_startup(&record) {
+        return Ok(false);
+    }
+    record.reason = Some(Reason::LaunchFailed);
+    record.error = Some(error.to_owned());
+    record.finish();
+    store.save(&record)?;
+    Ok(true)
+}
+
+fn wait_for_keeper_startup(
+    store: &Store,
+    id: &str,
+    mut keeper_exit: impl FnMut() -> Result<Option<String>>,
+) -> Result<()> {
+    let started = Instant::now();
+    loop {
+        if store.record(id)?.state != State::Starting {
+            return Ok(());
+        }
+        if let Some(status) = keeper_exit()? {
+            // The keeper can save a guardian spawn failure after our first
+            // read but before exiting. Let run report the saved job record.
+            let record = store.record(id)?;
+            if record.state != State::Starting {
+                return Ok(());
+            }
+            let error = format!("supervisor exited during startup: {status}");
+            // The keeper saves its PID before spawning a guardian. Its reaped
+            // exit and a record with no PIDs prove the service never started.
+            if record_unstarted_launch_failure(store, record, &error)
+                .with_context(|| format!("{error}; failed launch was not recorded"))?
+            {
+                return Ok(());
+            }
+            bail!("{error}");
         }
         if started.elapsed() > Duration::from_secs(5) {
             bail!("supervisor startup timed out; inspect job {id} before retrying");
@@ -325,9 +380,13 @@ fn group_observed_absent(mut probe: impl FnMut() -> Result<bool>, bound: Duratio
     }
 }
 
-pub fn keeper(store: &Store, id: &str) -> Result<()> {
+pub fn keeper(store: &Store, id: &str, startup_token: Option<&str>) -> Result<()> {
+    let startup_gate = store.lock_keeper_startup(id, startup_token)?;
     let launch = store.launch(id)?;
     let mut record = store.record(id)?;
+    if startup_gate.is_some() && !unclaimed_startup(&record) {
+        bail!("startup reservation was already claimed for job {id}");
+    }
     record.keeper_pid = std::process::id();
     // Saved with the first PID so observers can tell whether these numbers
     // belong to their own PID space. The guardian is this keeper's child.
@@ -337,6 +396,7 @@ pub fn keeper(store: &Store, id: &str) -> Result<()> {
         record.boot_context = Some(context.boot.clone());
     }
     store.save(&record)?;
+    drop(startup_gate);
     // A foreground keeper's stdin is the `run --foreground` liveness pipe.
     // End-of-file means that session ended, however it ended.
     let foreground = launch.mode == Mode::Foreground;
@@ -405,25 +465,13 @@ pub fn keeper(store: &Store, id: &str) -> Result<()> {
                 force_at = Some(Instant::now() + stop_bound(launch.grace_ms));
             } else if force_at.is_some_and(|at| Instant::now() >= at) {
                 force_at = None;
-                signal_group(guardian.id(), libc::SIGKILL)?;
+                cleanup.kill_group()?;
             }
         }
         thread::sleep(TICK);
     }
     record = store.record(id)?;
-    if record.state != State::Stopping && record.state.active() {
-        record.reason = Some(Reason::SupervisionLost);
-        record.state = State::Stopping;
-        record.error =
-            Some("guardian exited unexpectedly; group cleanup enforced by keeper".into());
-        store.save(&record)?;
-        signal_group(guardian.id(), libc::SIGTERM)?;
-        thread::sleep(grace_duration(launch.grace_ms));
-    }
-    // The guardian is an unreaped child, so this cannot target a reused PGID.
-    signal_group(guardian.id(), libc::SIGKILL)?;
-    // Never signal this numeric group after its leader has been reaped.
-    cleanup.disarm();
+    finish_guardian_group(store, &mut record, &mut cleanup)?;
     guardian.wait()?;
     record.logs_truncated |= store.capture_truncated(id)?;
     if foreground
@@ -469,6 +517,29 @@ pub fn keeper(store: &Store, id: &str) -> Result<()> {
         }
         Err(error) => eprintln!("history cleanup deferred: {error:#}"),
     }
+    Ok(())
+}
+
+/// Finish group cleanup while the guardian is still an unreaped child.
+fn finish_guardian_group(
+    store: &Store,
+    record: &mut Record,
+    cleanup: &mut CleanupOnDrop,
+) -> Result<()> {
+    if record.state != State::Stopping && record.state.active() {
+        record.reason = Some(Reason::SupervisionLost);
+        record.state = State::Stopping;
+        record.error =
+            Some("guardian exited unexpectedly; group cleanup enforced by keeper".into());
+        store.save(record)?;
+        if !cleanup.kill_sent {
+            signal_group(cleanup.pgid, libc::SIGTERM)?;
+            thread::sleep(cleanup.grace);
+        }
+    }
+    cleanup.kill_group()?;
+    // Never signal this numeric group after its leader has been reaped.
+    cleanup.disarm();
     Ok(())
 }
 
@@ -581,7 +652,7 @@ fn apply_control(record: &mut Record, store: &Store, request: Control) -> Result
             record.reason = Some(Reason::Requested);
             Ok(())
         }
-        Control::Stop => Err(anyhow::anyhow!("job is already stopping")),
+        Control::Stop => Err(anyhow::anyhow!(ALREADY_STOPPING)),
         Control::Extend { by_ms } => extend_deadline(record, by_ms),
     };
     if result.is_ok() {
@@ -934,7 +1005,7 @@ fn await_group_exit(pgid: u32, grace: Duration, drained: impl Fn() -> bool) {
 
 /// Bound for confirming a stop after dispatch: grace (capped) plus two seconds.
 /// Observers also use it as the finalization window for a `stopping` record
-/// whose saved PIDs they cannot interpret.
+/// whose group absence they cannot verify.
 pub(crate) fn stop_bound(grace_ms: u64) -> Duration {
     Duration::from_millis(grace_ms.min(MAX_GRACE_MS) + 2_000)
 }
@@ -1090,6 +1161,20 @@ fn failed(record: Record, status: BulkStatus, error: String) -> Dispatched {
 /// Starting jobs are polled until running; stopping jobs are only awaited.
 fn dispatch_stop(store: &Store, selected: &Record) -> Dispatched {
     let id = selected.id.as_str();
+    if selected.state == State::Unknown {
+        // A keeper can publish completion after selection. For an unverified
+        // selection, accept a finished record without contacting the endpoint.
+        return match store.record(id) {
+            Ok(record) if !record.state.active() && record.state != State::Unknown => {
+                Dispatched::Done(Box::new(record))
+            }
+            _ => failed(
+                selected.clone(),
+                BulkStatus::Unverified,
+                "supervisor unavailable; refusing to signal a PID from disk".into(),
+            ),
+        };
+    }
     // Unreadable or altered launch metadata only affects this job's wait
     // bound, which is capped; the supervisor keeps its own grace.
     let bound = stop_bound(
@@ -1166,15 +1251,7 @@ pub fn stop_selected(store: &Store, selected: Vec<Record>) -> Vec<BulkResult> {
                 let Some(record) = selected.get(index) else {
                     return;
                 };
-                let outcome = if record.state == State::Unknown {
-                    failed(
-                        record.clone(),
-                        BulkStatus::Unverified,
-                        "supervisor unavailable; refusing to signal a PID from disk".into(),
-                    )
-                } else {
-                    dispatch_stop(store, record)
-                };
+                let outcome = dispatch_stop(store, record);
                 outcomes
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -1278,8 +1355,15 @@ pub fn control(store: &Store, id: &str, action: Control) -> Result<Record> {
             return Err(error.context("control response unavailable; inspect list before retrying"));
         }
     };
-    if let Some(error) = reply.error {
-        bail!("{error}");
+    match reply.error.as_deref() {
+        // Two file requests can be claimed together while both callers still
+        // see Running. The later Stop should wait for the same shutdown.
+        Some(ALREADY_STOPPING)
+            if record.transport == Transport::File
+                && matches!(action, Control::Stop)
+                && reply.record.state == State::Stopping => {}
+        Some(error) => bail!("{error}"),
+        None => {}
     }
     match action {
         Control::Stop => wait_for_stop(store, id, reply.record),
@@ -1308,6 +1392,10 @@ mod tests {
 
     /// Commit launch and record files for a job with no process behind it.
     fn seed(store: &Store, id: &str, state: State) -> Record {
+        seed_in_mode(store, id, state, Mode::Detached)
+    }
+
+    fn seed_in_mode(store: &Store, id: &str, state: State, mode: Mode) -> Record {
         let now = now_ms();
         let launch = Launch {
             id: id.into(),
@@ -1323,8 +1411,8 @@ mod tests {
             expires_at_ms: now + 60_000,
             grace_ms: 100,
             log_limit_bytes: 1024,
-            mode: Mode::Detached,
-            transport: Transport::Socket,
+            mode,
+            transport: mode.transport(),
         };
         std::fs::DirBuilder::new()
             .mode(0o700)
@@ -1362,6 +1450,31 @@ mod tests {
         child.0.kill().unwrap();
         child.0.wait().unwrap();
         assert!(group_observed_absent(probe, POST_REAP_OBSERVATION));
+    }
+
+    #[test]
+    fn foreground_force_kill_does_not_spend_a_second_grace() {
+        use std::os::unix::process::ExitStatusExt;
+
+        let (_dir, store) = store();
+        let id = "0000000000b4";
+        let mut record = seed_in_mode(&store, id, State::Running, Mode::Foreground);
+        let mut command = Command::new("sleep");
+        command.arg("30").process_group(0);
+        let mut child = OwnedChild(command.spawn().unwrap());
+        let mut cleanup = CleanupOnDrop::new(child.0.id(), 5_000);
+
+        // Model the keeper's escalation while the guardian's last record
+        // still says Running. Keep the group leader unreaped through cleanup.
+        cleanup.kill_group().unwrap();
+        let started = Instant::now();
+        finish_guardian_group(&store, &mut record, &mut cleanup).unwrap();
+        let elapsed = started.elapsed();
+        assert_eq!(child.0.wait().unwrap().signal(), Some(libc::SIGKILL));
+        let saved = store.record(id).unwrap();
+        assert_eq!(saved.state, State::Stopping);
+        assert_eq!(saved.reason, Some(Reason::SupervisionLost));
+        assert!(elapsed < Duration::from_secs(3), "cleanup took {elapsed:?}");
     }
 
     #[test]
@@ -1407,21 +1520,192 @@ mod tests {
     }
 
     #[test]
+    fn guardian_spawn_failure_published_during_keeper_exit_is_preserved() {
+        let (_dir, store) = store();
+        let id = "0000000000b2";
+        let mut record = seed(&store, id, State::Starting);
+        let spawn_error = "injected guardian spawn failure";
+
+        wait_for_keeper_startup(&store, id, || {
+            // The launcher has already read Starting. The keeper saves the
+            // spawn failure before its exit is observed.
+            record.keeper_pid = std::process::id();
+            record.reason = Some(Reason::LaunchFailed);
+            record.error = Some(spawn_error.into());
+            record.finish();
+            store.save(&record)?;
+            Ok(Some("exit status: 1".into()))
+        })
+        .unwrap();
+
+        let failed = store.record(id).unwrap();
+        assert_eq!(failed.state, State::Failed);
+        assert_eq!(failed.reason, Some(Reason::LaunchFailed));
+        assert_eq!(failed.error.as_deref(), Some(spawn_error));
+        assert!(failed.finished_at_ms.is_some());
+    }
+
+    #[test]
+    fn keeper_exit_before_saving_pid_leaves_a_collectable_failed_retry() {
+        let (_dir, store) = store();
+        let _lock = store.lock().unwrap();
+        let id = "0000000000b3";
+        let key = "keeper-exited-before-pid";
+        seed(&store, id, State::Starting);
+        let mut launch = store.launch(id).unwrap();
+        launch.key = Some(key.into());
+        crate::store::atomic_json(&store.job(id).unwrap().join("launch.json"), &launch).unwrap();
+
+        // This child stands in for a keeper that exits without saving its PID.
+        let mut child = OwnedChild(Command::new("/usr/bin/false").spawn().unwrap());
+        wait_for_keeper_startup(&store, id, || {
+            Ok(child.0.try_wait()?.map(|status| status.to_string()))
+        })
+        .unwrap();
+
+        let (_, mut failed) = store.find_retry(key).unwrap().unwrap();
+        assert_eq!(failed.id, id);
+        assert_eq!(failed.state, State::Failed);
+        assert_eq!(failed.reason, Some(Reason::LaunchFailed));
+        assert_eq!(failed.keeper_pid, 0);
+        assert!(failed.finished_at_ms.is_some());
+        assert!(failed.error.as_deref().unwrap().contains("exit status: 1"));
+
+        failed.finished_at_ms = Some(1);
+        store.save(&failed).unwrap();
+        let pruned = store.prune_locked(false, None).unwrap();
+        assert_eq!(pruned.removed, vec![id]);
+        assert!(store.find_retry(key).unwrap().is_none());
+    }
+
+    #[test]
+    fn keeper_exit_after_saving_pid_keeps_unacknowledged_startup() {
+        let (_dir, store) = store();
+        let id = "0000000000b5";
+        let mut record = seed(&store, id, State::Starting);
+        record.keeper_pid = std::process::id();
+        store.save(&record).unwrap();
+
+        let error =
+            wait_for_keeper_startup(&store, id, || Ok(Some("exit status: 1".into()))).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "supervisor exited during startup: exit status: 1"
+        );
+        let saved = store.record(id).unwrap();
+        assert_eq!(saved.state, State::Starting);
+        assert_eq!(saved.keeper_pid, record.keeper_pid);
+    }
+
+    #[test]
+    fn foreground_startup_error_releases_the_launch_lock_before_cleanup() {
+        const CHILD_STATE: &str = "PROCLEASE_TEST_STARTUP_ERROR_CHILD_STATE";
+        const TEST: &str =
+            "lifecycle::tests::foreground_startup_error_releases_the_launch_lock_before_cleanup";
+        const FINISHED: &str = "keeper-finished";
+        if let Some(root) = std::env::var_os(CHILD_STATE) {
+            let store = Store::open(root.into()).unwrap();
+            // A foreground keeper finishes once its launcher's pipe closes,
+            // then needs the root lock to collect history before it can exit.
+            std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink()).unwrap();
+            let lock = File::open(store.root.join(".lock")).unwrap();
+            let available = lock.try_lock().is_ok();
+            std::fs::write(store.root.join(FINISHED), available.to_string()).unwrap();
+            return;
+        }
+
+        let (_dir, store) = store();
+        let launch_lock = store.lock().unwrap();
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", TEST, "--nocapture"])
+            .env(CHILD_STATE, &store.root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let keeper = Keeper::Foreground(ForegroundSession {
+            liveness: child.stdin.take(),
+            keeper: child,
+            grace_ms: 0,
+            finished: false,
+        });
+        // The missing record ends the startup wait through the real error path.
+        let result = finish_keeper_startup(&store, "00000000000e", keeper, launch_lock);
+        assert!(result.is_err());
+        assert_eq!(
+            std::fs::read_to_string(store.root.join(FINISHED)).unwrap(),
+            "true"
+        );
+    }
+
+    #[test]
+    fn concurrent_foreground_stops_wait_for_the_same_shutdown() {
+        let (_dir, store) = store();
+        let id = "0000000000c1";
+        let mut record = seed_in_mode(&store, id, State::Running, Mode::Foreground);
+        let expires_at = record.expires_at_ms;
+        let job_dir = store.job(id).unwrap();
+        let mut endpoint = crate::filectl::Endpoint::create(&job_dir, id).unwrap();
+        let control_dir = job_dir.join(crate::filectl::CONTROL_DIR);
+
+        thread::scope(|scope| {
+            let first = scope.spawn(|| control(&store, id, Control::Stop));
+            let second = scope.spawn(|| control(&store, id, Control::Stop));
+
+            // Wait for both clients to publish before handling the batch.
+            let deadline = Instant::now() + CONTROL_EXCHANGE;
+            loop {
+                let pending = std::fs::read_dir(&control_dir)
+                    .unwrap()
+                    .map(|entry| entry.unwrap().file_name())
+                    .filter(|name| name.to_string_lossy().starts_with("req-"))
+                    .count();
+                if pending == 2 {
+                    break;
+                }
+                assert!(Instant::now() < deadline, "both stops must be queued");
+                thread::sleep(Duration::from_millis(5));
+            }
+
+            serve_file_control(&mut endpoint, &mut record, &store).unwrap();
+            assert_eq!(record.state, State::Stopping);
+            assert_eq!(record.reason, Some(Reason::Requested));
+            record.finish();
+            store.save(&record).unwrap();
+
+            for caller in [first, second] {
+                let stopped = caller.join().unwrap().unwrap();
+                assert_eq!(stopped.state, State::Stopped);
+                assert_eq!(stopped.reason, Some(Reason::Requested));
+                assert_eq!(stopped.expires_at_ms, expires_at);
+            }
+        });
+    }
+
+    #[test]
     fn job_finished_before_dispatch_is_success_without_control() {
         let (_dir, store) = store();
         let mut record = seed(&store, "00000000000a", State::Running);
-        let selected = record.clone();
+        let mut selected = record.clone();
         record.reason = Some(Reason::CommandExit);
         record.exit_code = Some(0);
         record.finish();
         store.save(&record).unwrap();
         // No control socket exists, so any attempted exchange would fail.
-        let results = stop_selected(&store, vec![selected]);
-        assert_eq!(results.len(), 1);
-        assert_eq!(results[0].status, BulkStatus::Finished);
-        assert_eq!(results[0].selected.state, State::Running);
-        assert_eq!(results[0].record.state, State::Exited);
-        assert!(results[0].error.is_none());
+        for selected_state in [State::Running, State::Unknown] {
+            selected.state = selected_state;
+            let results = stop_selected(&store, vec![selected.clone()]);
+            assert_eq!(results.len(), 1);
+            assert_eq!(
+                results[0].status,
+                BulkStatus::Finished,
+                "{selected_state:?}"
+            );
+            assert_eq!(results[0].selected.state, selected_state);
+            assert_eq!(results[0].record.state, State::Exited);
+            assert_eq!(results[0].record.finished_at_ms, record.finished_at_ms);
+            assert!(results[0].error.is_none());
+        }
     }
 
     #[test]

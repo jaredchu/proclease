@@ -38,6 +38,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- RELEASED  v0.1.11 public beta on GitHub (prerelease) and v0.1.11 on crates.io
 |-- VERIFIED  Four native archives and signed build provenance
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
+|-- FIXED     Stop, startup and interrupted launch handling in local source
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -61,6 +62,79 @@ packaged skill also passed the detached Vite workflow in the tested macOS arm64
 Codex configuration, including fresh-session handoff after client cancellation
 and exit. The maintainer approved the beta for this verified scope on
 2026-12-02. [Verification](verification.md#v0111-scoped-beta-validation-2026-12-02)
+
+**Concurrent foreground stops.** The source client joins the existing shutdown
+when a second stop receives an already-stopping reply. A regression test queues
+two callers for one file-control batch and checks that both observe `stopped`
+with the original lease deadline. The test reproduced the error before the fix
+and passed on macOS arm64 afterward. In five local CLI trials, all 12 concurrent
+stop calls per trial returned `stopped`. [Control behavior](architecture.md#consistency-and-retry-semantics)
+
+**Bulk-stop teardown.** Observation checks the saved record again after a failed
+endpoint probe. Bulk dispatch also recognizes a terminal record published after
+an `unknown` selection. Two regression cases reproduced the false unverified
+result before the fix and passed on macOS arm64 afterward.
+[Observation and teardown](architecture.md#one-job-two-supervision-processes)
+
+**Startup observation.** A failed probe of a `starting` job triggers a fresh
+probe if the job reaches `running` during the observation and the probe budget
+allows it. The regressions open the socket or file endpoint between the failed
+probe and the reread. They check the reported state and the expired budget.
+[Observation](architecture.md#one-job-two-supervision-processes)
+
+**Foreground startup errors.** The launcher releases the root lock before
+waiting for the foreground keeper to finish. The regression checks that a
+child can acquire that lock after its liveness pipe closes during startup
+cleanup. [Startup behavior](architecture.md#one-job-two-supervision-processes)
+
+**Single-job stop exit status.** A stop that observes `unknown` while waiting
+for shutdown returns the job record and exits 1. The macOS arm64 regression
+reproduced exit 0 before the fix and verifies the retained diagnostic.
+[Stop behavior](../README.md#lease-rules)
+
+**Guardian spawn failure.** When the keeper exits during startup, the launcher
+rereads the saved job record so it can report the original launch failure. A
+regression publishes the error between the initial read and the exit check. It
+reproduced the generic error before the fix and passed on macOS arm64 afterward.
+[Startup behavior](architecture.md#one-job-two-supervision-processes)
+
+**Keeper exit before saving its PID.** If the launcher reaps its keeper before
+any PID was saved, it records a `failed` launch. The macOS arm64 regression
+verifies that the key returns that record and becomes available again after
+normal retention removes it. [Startup behavior](architecture.md#one-job-two-supervision-processes)
+
+**Abandoned shutdowns.** A job whose endpoint is unavailable and whose group
+absence remains unverified reads as `unknown` after the finalization window.
+The macOS arm64 regression reproduced the old bulk-stop timeout and verified
+that two successive calls now report `unverified`. It also checks that the saved
+record stays intact and is protected from pruning.
+[Shutdown observation](architecture.md#one-job-two-supervision-processes)
+
+**Foreground force-kill.** After a successful forced group kill, the keeper
+proceeds directly to reaping and finalization. A regression using a disposable
+process group reproduced the extra grace sleep before the fix and passed on
+macOS arm64 afterward. [Foreground sessions](architecture.md#foreground-sessions)
+
+**Interrupted launch preparation.** Both launch files are published together
+before the keeper starts, leaving the retry key available after an interruption
+in staging. The regression interrupts the publication path between those writes
+and checks retry lookup and cleanup. A second test covers a failed sync after
+publication. Missing metadata on an already published job remains ambiguous.
+[Launch publication](architecture.md#consistency-and-retry-semantics)
+
+**Interrupted startup after publication.** Collection releases the retry key
+if the launcher is gone and the keeper never claimed the startup gate. The
+regressions check that a keeper holding the gate preserves the reservation and
+that recovery lets an ordinary retry launch once. They also check that malformed
+gate data keeps its reservation and that a delayed keeper with an open gate
+cannot claim a replacement with the same short ID. Older reservations without a
+gate still need independent evidence for removal.
+[Retry recovery](architecture.md#consistency-and-retry-semantics)
+
+**Capture status during collection.** A named pipe at `capture.status` now
+produces a per-job warning. The CLI regression checks that collection preserves
+the affected job, removes healthy overdue history, and permits an unrelated
+keyed launch. [Capture metadata](architecture.md#consistency-and-retry-semantics)
 
 **Onboarding.** The README and homepage put the v0.1.11 download, PATH and
 version check, first lease, and optional skill setup ahead of reference
