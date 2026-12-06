@@ -87,8 +87,8 @@ progress, list can derive a terminal result when it verifies the group is
 absent. With an unavailable
 endpoint and group absence unverified, the job stays `stopping` while its last
 lifecycle write is within the job's grace (capped at 10 seconds) plus 2 seconds.
-If launch metadata is missing or unreadable, observation and bulk stop both
-use the maximum 12-second bound.
+If launch metadata is missing or unreadable, observation, single-job stop and
+bulk stop use the maximum 12-second bound for that job.
 After that window, bulk stop reports it as `unverified` and the job reads as
 `unknown`. A missing, unreadable or future modification time also reads as
 `unknown`. The saved record stays intact.
@@ -414,11 +414,14 @@ protection is global rather than per job: during a bulk stop, unrelated finished
 history can temporarily exceed the bound. The root launch lock is never held
 across control or waiting, and keeper process cleanup never waits for this lock.
 Repeated stop while stopping polls existing state, so it can proceed while the
-shutdown socket is idle. When two foreground stops reach the same file-control
-batch, the client receiving `job is already stopping` with a `stopping` record
-waits for the shutdown already in progress. A transport failure racing with
-shutdown is reconciled against the latest record. Extensions are never
-automatically replayed.
+shutdown socket is idle. After a Stop acknowledgment, unreadable launch
+metadata leaves the client waiting within the maximum stop bound. If the
+endpoint closes and cleanup cannot be verified after the finalization window,
+the CLI returns the job as `unknown` and exits 1. When two foreground stops
+reach the same file-control batch, the client receiving `job is already stopping`
+with a `stopping` record waits for the shutdown already in progress. A transport
+failure racing with shutdown is reconciled against the latest record.
+Extensions are never automatically replayed.
 
 Bulk stop (`stop --all`) is a client-side fan-out over the same
 per-job sockets, not a new service. It takes the root launch lock only while

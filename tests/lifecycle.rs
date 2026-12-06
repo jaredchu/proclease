@@ -2184,11 +2184,12 @@ fn stop_waits_for_final_record_when_pid_context_stays_foreign() {
     }
 }
 
-#[test]
-fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
-    let fixture = Fixture::new();
+fn supervisor_with_unreadable_launch_metadata(
+    fixture: &Fixture,
+    id: &str,
+    finalize_after: Option<Duration>,
+) -> thread::JoinHandle<()> {
     let (mut record, _) = fixture.finished_template();
-    let id = "0000000000c5";
     for (field, value) in [
         ("id", serde_json::json!(id)),
         ("task", serde_json::json!("unreadable-launch")),
@@ -2209,15 +2210,22 @@ fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
         ],
     );
     let dir = fixture.state.join(id);
-    // Close the socket after acknowledging Stop, then delay the final write.
-    // The foreign PID context makes the saved terminal record necessary.
-    let supervisor = foreign_supervisor(
+    // The foreign PID context makes the saved terminal record necessary
+    // once the supervisor acknowledges Stop and closes the socket.
+    foreign_supervisor(
         dir.join("record.json"),
         dir.join("ctl.sock"),
         record,
-        Some(Duration::from_millis(500)),
-    );
+        finalize_after,
+    )
+}
 
+#[test]
+fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
+    let fixture = Fixture::new();
+    let id = "0000000000c5";
+    let supervisor =
+        supervisor_with_unreadable_launch_metadata(&fixture, id, Some(Duration::from_millis(500)));
     let (ok, report) = fixture.bulk(&["--task", "unreadable-launch"]);
     supervisor.join().unwrap();
     assert!(ok, "{report}");
@@ -2228,6 +2236,42 @@ fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
     assert_eq!(result["status"], "finished");
     assert_eq!(result["job"]["state"], "stopped");
     assert_eq!(result["job"]["finalized_by_keeper"], true);
+}
+
+#[test]
+fn single_stop_awaits_final_record_with_unreadable_launch_metadata() {
+    let fixture = Fixture::new();
+    let id = "0000000000c6";
+    let supervisor =
+        supervisor_with_unreadable_launch_metadata(&fixture, id, Some(Duration::from_millis(500)));
+    let output = fixture.command(&["stop", id]).output().unwrap();
+    supervisor.join().unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    let result = parse(&output);
+    assert_eq!(result["job"]["id"], id, "{result}");
+    assert_eq!(result["job"]["state"], "stopped", "{result}");
+    assert_eq!(result["job"]["reason"], "requested", "{result}");
+    assert_eq!(result["job"]["finalized_by_keeper"], true, "{result}");
+}
+
+#[test]
+fn single_stop_reports_unverified_cleanup_with_unreadable_launch_metadata() {
+    let fixture = Fixture::new();
+    let id = "0000000000c7";
+    let supervisor = supervisor_with_unreadable_launch_metadata(&fixture, id, None);
+    let output = fixture.command(&["stop", id]).output().unwrap();
+    supervisor.join().unwrap();
+
+    let result = parse(&output);
+    assert_eq!(output.status.code(), Some(1), "{result}");
+    assert_eq!(result["job"]["id"], id, "{result}");
+    assert_eq!(result["job"]["state"], "unknown", "{result}");
+    assert_eq!(result["job"]["reason"], "requested", "{result}");
+    assert!(result["job"]["error"]
+        .as_str()
+        .unwrap()
+        .contains("cleanup is not verified"));
 }
 
 #[test]
