@@ -163,9 +163,11 @@ seconds. [Control behavior](architecture.md#consistency-and-retry-semantics)
 **Single-job stop timeout.** When the wait ends with the job still
 `stopping`, the CLI prints that record and exits 1. The socket regression
 keeps the endpoint reachable after acknowledging Stop, leaves the launch
-metadata unreadable, and measures at least 12 seconds before checking the
-job state, ID and exit status. On macOS arm64 it reproduced exit 0 before
-the fix and passed afterward.
+metadata unreadable, and asserts at least 12 seconds elapsed. It checks
+the returned state, ID, reason and exit status. On macOS arm64 it reproduced
+exit 0 before the fix and passed afterward. The diagnostic regression
+also verifies that stderr explains the timeout and identifies the job while
+stdout retains the JSON job record.
 [Control behavior](architecture.md#consistency-and-retry-semantics)
 
 **Guardian spawn failure.** When the keeper exits during startup, the launcher
