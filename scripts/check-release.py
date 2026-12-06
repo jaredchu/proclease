@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -59,7 +60,25 @@ def main():
         with tarfile.open(archive) as tar:
             tar.extractall(path=path, filter="data")
         package = path / archive.name.removesuffix(".tar.gz")
-        assert (package / "skills/proclease/SKILL.md").is_file(), "archive lacks the skill"
+        skill = (package / "skills/proclease").resolve()
+        source_skill = Path(__file__).resolve().parent.parent / "skills/proclease"
+        for source in sorted(source_skill.rglob("*.md")):
+            installed = skill / source.relative_to(source_skill)
+            assert installed.is_file() and installed.read_bytes() == source.read_bytes(), (
+                f"archive lacks exact skill file {source.relative_to(source_skill)}"
+            )
+            for target in re.findall(r"\]\(([^)]+)\)", installed.read_text()):
+                relative, _, anchor = target.partition("#")
+                if relative.startswith(("https://", "http://")):
+                    continue
+                destination = (installed.parent / relative if relative else installed).resolve()
+                assert destination.is_relative_to(skill) and destination.is_file(), (
+                    f"unresolved skill link {target} in {installed.name}"
+                )
+                if anchor:
+                    headings = re.findall(r"^#+\s+(.+)$", destination.read_text(), re.M)
+                    anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                    assert anchor in anchors, f"unresolved skill anchor {target} in {installed.name}"
         binary = package / "proclease"
         print(subprocess.check_output([str(binary), "--version"], text=True).strip())
         marker = path / "started"

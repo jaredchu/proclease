@@ -42,6 +42,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
 |-- SOURCE    Bulk stop awaits finalization with unreadable launch metadata
+|-- SOURCE    Portable skill leads with the ordinary managed preview workflow
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -58,6 +59,21 @@ The macOS arm64 archive and installer passed isolated smoke tests.
 live homepage, installer, and download selector matched the commit. All four
 release archives were publicly downloadable.
 [Website deployment](https://github.com/jaredchu/proclease/actions/runs/47033561296)
+
+**Bulk-stop FAQ.** The published FAQ explains that a filtered stop selects
+jobs again after a dry run and directs readers to stop by ID when only specific
+jobs were approved. The disclosure passed live Chrome checks at phone and
+desktop widths.
+[Live FAQ](https://proclease.com/#faq) ·
+[Tagged bulk-stop reference](https://github.com/jaredchu/proclease/blob/v0.1.12/README.md#bulk-stop)
+
+**Beta support and verification.** The published FAQ gives the
+v0.1.12 CLI beta modes and platforms. It and the Experiments introduction
+link to the scoped v0.1.11 verification. The v0.1.9 experiment remains a
+separate historical series. Both fixes deployed on 2026-12-06. All 16 live
+files matched the build from `1e107c6`.
+[Live experiments](https://proclease.com/experiments/) ·
+[Website deployment](https://github.com/jaredchu/proclease/actions/runs/47605726449)
 
 **v0.1.12 crates.io.** The crate was published from `crates-v0.1.12` on
 2026-12-03. That tag and the binary release tag both point to `c8dcb12`.
@@ -200,6 +216,52 @@ explains the observer correction. These host CLI tests establish the scoped
 lifecycle outcomes. Comparative performance and broader agent compatibility
 remain unmeasured. [Experiment report](experiments/v0.1.9/README.md) ·
 [Related tools](comparison.md)
+
+### Portable skill workflow
+
+The unreleased [skill](../skills/proclease/SKILL.md) leads with launch, bounded
+readiness, handoff and cleanup by job ID. It uses the shared registry, preserves
+keyed retries and links to packaged guidance for foreground sessions, bulk stop,
+job state and resource diagnostics, and the tested Next.js polling recipe.
+
+On 2026-12-05, the source crate included all four references. The local macOS
+arm64 candidate archive and an isolated installer run preserved the skill files
+byte-for-byte, and the archive check resolved the relative links and anchors.
+The extracted binary also passed the expiry smoke check. Formatting, Clippy and
+all 121 Rust tests passed. The tests cover retained retries, finalization after
+`stopping`, and a stop whose outcome remains `unknown`.
+
+Two fresh Codex CLI 0.173.0-alpha.4.1 sessions requested gpt-6.2-astra at medium
+effort and explicitly read the extracted skill in one isolated macOS arm64
+fixture. The first launched a keyed local HTTP preview from its intended
+directory, verified the page and handed off the job ID and expiry. The second
+found the same job and confirmed it stopped. A separate CLI run forced a
+readiness timeout and repeated the same key. It recovered one job with the
+same expiry, then stopped it by ID. These checks cover explicit skill use on
+the tested host. Changes in model effort, implicit skill selection and other
+host profiles were outside this check.
+
+The review revision qualifies socket-start guarantees and collection of older
+records by version and observation evidence. It keeps the published skill link
+separate from the source checkout instructions. The archive and installer
+checks passed through a symlinked scratch path, and all 121 Rust tests passed
+again.
+
+Two additional fresh sessions explicitly read the revised skill. One forced a
+log-readiness timeout on a real local service, repeated the same launch key,
+verified the original ID and expiry, and confirmed the stop. The other used a
+synthetic older-client fixture. It received exit zero with `stopping`, read
+`unknown` on a later registry check, and reported cleanup as unverified. The
+second case checks how the instructions handle simulated tool output.
+The ordinary two-session handoff also passed on the revision. In a separate CLI
+replay, `stop` returned `stopped` before the keeper saved finalization. A bounded
+readback confirmed the final record for the same ID.
+
+The Next.js polling example uses each request's chosen key and labels. A CLI
+fixture used the example's environment prefix with a disposable command. Two
+requests in one registry produced distinct jobs, and retrying the first key
+returned its original ID and expiry. Both jobs finalized after exact-ID stops.
+The rebuilt archive and clean installer checks passed with the revised reference.
 
 ## Canonical references
 
