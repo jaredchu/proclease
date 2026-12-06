@@ -468,8 +468,17 @@ fn dispatch(cli: &Cli) -> Result<i32> {
         Commands::Stop { id: Some(id), .. } => {
             let record = lifecycle::control(&store, id, Control::Stop)?;
             print_record(&record, false, cli.json, cli.color)?;
-            let incomplete = matches!(record.state, State::Stopping | State::Unknown);
-            return Ok(if incomplete { 1 } else { 0 });
+            return Ok(match record.state {
+                State::Stopping => {
+                    eprintln!(
+                        "proclease: timed out waiting for job {} to stop. Last observed state was stopping.",
+                        record.id
+                    );
+                    1
+                }
+                State::Unknown => 1,
+                _ => 0,
+            });
         }
         Commands::Stop {
             id: None,

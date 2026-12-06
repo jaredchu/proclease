@@ -2356,6 +2356,12 @@ fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
     assert_eq!(result["job"]["state"], "stopping", "{result}");
     assert_eq!(result["job"]["reason"], "requested", "{result}");
     assert_eq!(output.status.code(), Some(1), "{result}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr).trim(),
+        format!(
+            "proclease: timed out waiting for job {id} to stop. Last observed state was stopping."
+        )
+    );
 }
 
 #[test]
