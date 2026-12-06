@@ -176,7 +176,7 @@ proclease list --all</code></pre>
       <details><summary>What do CPU and RSS include?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></summary><p>The service and children still in its managed process group, excluding ProcLease supervisors. CPU 100% is one core. RSS sums resident bytes and may count shared pages more than once. Finished jobs have no live readings.</p></details>
       <details>
         <summary>What are the current support limits?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></summary>
-        <p>The v0.1.13 CLI beta covers detached and foreground modes on macOS arm64 and glibc Linux x86_64. See the <a class="small-link" href="https://github.com/jaredchu/proclease/blob/v0.1.13/docs/releases/v0.1.13.md#public-beta">v0.1.13 release notes</a> for experimental platforms.</p>
+        <p>The v0.1.13 CLI beta covers detached and foreground modes on macOS arm64 and glibc Linux x86_64. In either launch mode, the service itself must stay in the foreground. See the <a class="small-link" href="https://github.com/jaredchu/proclease/blob/v0.1.13/docs/releases/v0.1.13.md#public-beta">v0.1.13 release notes</a> for experimental platforms.</p>
         <p>The <a class="small-link" href="https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02">v0.1.11 verification</a> tested the packaged skill with detached Vite in Codex CLI on macOS arm64.</p>
         <p>No Windows, Docker management, auto-restart or arbitrary PID adoption. A descendant that creates a new group can escape cleanup. Use native VM storage for state. Deadlines use wall time.</p>
       </details>
