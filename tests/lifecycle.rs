@@ -5,7 +5,7 @@ use std::{
     fs,
     net::{SocketAddr, TcpStream},
     path::PathBuf,
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
     sync::mpsc,
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -30,12 +30,14 @@ impl Fixture {
         let state = dir.path().join("s");
         Self { dir, state }
     }
-    fn command(&self, args: &[&str]) -> Command {
+    fn cli(&self) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_proclease"));
-        cmd.arg("--state-dir")
-            .arg(&self.state)
-            .arg("--json")
-            .args(args);
+        cmd.arg("--state-dir").arg(&self.state);
+        cmd
+    }
+    fn command(&self, args: &[&str]) -> Command {
+        let mut cmd = self.cli();
+        cmd.arg("--json").args(args);
         cmd
     }
     fn call(&self, args: &[&str]) -> Value {
@@ -2293,6 +2295,7 @@ fn single_stop_awaits_final_record_with_unreadable_launch_metadata() {
     assert_eq!(result["job"]["state"], "stopped", "{result}");
     assert_eq!(result["job"]["reason"], "requested", "{result}");
     assert_eq!(result["job"]["finalized_by_keeper"], true, "{result}");
+    assert!(output.stderr.is_empty(), "{output:?}");
 }
 
 #[test]
@@ -2316,12 +2319,11 @@ fn single_stop_reports_unverified_cleanup_with_unreadable_launch_metadata() {
         .as_str()
         .unwrap()
         .contains("cleanup is not verified"));
+    assert!(output.stderr.is_empty(), "{output:?}");
 }
 
-#[test]
-fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
+fn single_stop_full_fallback(id: &str, flags: &[&str], stderr: Stdio) -> Output {
     let fixture = Fixture::new();
-    let id = "0000000000c8";
     let (acknowledgment, receipt) = mpsc::channel();
     let (finished, wait_for_finish) = mpsc::channel();
     let supervisor = supervisor_with_unreadable_launch_metadata(
@@ -2334,9 +2336,12 @@ fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
     );
     let mut child = scopeguard_child(
         fixture
-            .command(&["stop", id])
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
+            .cli()
+            .args(flags)
+            .args(["stop", id])
+            .env("COLUMNS", "80")
+            .stdout(Stdio::piped())
+            .stderr(stderr)
             .spawn()
             .unwrap(),
     );
@@ -2346,22 +2351,60 @@ fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
     drop(finished);
     supervisor.join().unwrap();
 
-    let output = child.finish();
-    let result = parse(&output);
     assert!(
         elapsed >= Duration::from_secs(12),
         "returned after {elapsed:?}"
     );
-    assert_eq!(result["job"]["id"], id, "{result}");
-    assert_eq!(result["job"]["state"], "stopping", "{result}");
-    assert_eq!(result["job"]["reason"], "requested", "{result}");
-    assert_eq!(output.status.code(), Some(1), "{result}");
+    child.finish()
+}
+
+fn assert_single_stop_timeout_message(output: &Output, id: &str) {
     assert_eq!(
         String::from_utf8_lossy(&output.stderr).trim(),
         format!(
             "proclease: timed out waiting for job {id} to stop. Last observed state was stopping."
         )
     );
+}
+
+#[test]
+fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
+    let id = "0000000000c8";
+    let output = single_stop_full_fallback(id, &["--json"], Stdio::piped());
+    let result = parse(&output);
+    assert_eq!(result["job"]["id"], id, "{result}");
+    assert_eq!(result["job"]["state"], "stopping", "{result}");
+    assert_eq!(result["job"]["reason"], "requested", "{result}");
+    assert_eq!(output.status.code(), Some(1), "{result}");
+    assert_single_stop_timeout_message(&output, id);
+}
+
+#[test]
+fn single_stop_timeout_reports_human_output() {
+    let id = "0000000000c9";
+    let output = single_stop_full_fallback(id, &["--color", "never"], Stdio::piped());
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stdout = std::str::from_utf8(&output.stdout).unwrap();
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.starts_with(id) && line.contains("stopping")),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("timed out"), "{stdout}");
+    assert_single_stop_timeout_message(&output, id);
+}
+
+#[test]
+fn single_stop_timeout_preserves_exit_status_with_broken_stderr() {
+    let id = "0000000000ca";
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let output = single_stop_full_fallback(id, &["--json"], Stdio::from(writer));
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let result = parse(&output);
+    assert_eq!(result["job"]["id"], id, "{result}");
+    assert_eq!(result["job"]["state"], "stopping", "{result}");
 }
 
 #[test]

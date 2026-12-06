@@ -43,7 +43,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
 |-- SOURCE    Bulk stop awaits finalization with unreadable launch metadata
 |-- TESTED    Single-job stop uses the shared stop bound
-|-- TESTED    Single-job stop exits 1 when the wait ends in stopping
+|-- TESTED    Single-job stop exits 1 when the wait ends in stopping, even with a broken stderr pipe
 |-- SOURCE    Portable skill leads with the ordinary managed preview workflow
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
@@ -165,9 +165,11 @@ seconds. [Control behavior](architecture.md#consistency-and-retry-semantics)
 keeps the endpoint reachable after acknowledging Stop, leaves the launch
 metadata unreadable, and asserts at least 12 seconds elapsed. It checks
 the returned state, ID, reason and exit status. On macOS arm64 it reproduced
-exit 0 before the fix and passed afterward. The diagnostic regression
-also verifies that stderr explains the timeout and identifies the job while
-stdout retains the JSON job record.
+exit 0 before the fix and passed afterward. The same regression verifies
+the job-specific timeout message on stderr and the JSON record on stdout.
+Additional checks cover the human-readable job table and timeout message,
+empty stderr for `stopped` and `unknown`, and exit 1 with the JSON record
+intact when the stderr pipe has no reader.
 [Control behavior](architecture.md#consistency-and-retry-semantics)
 
 **Guardian spawn failure.** When the keeper exits during startup, the launcher

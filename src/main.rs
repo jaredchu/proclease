@@ -18,7 +18,7 @@ use model::{duration_ms, now_ms, Control, Record, State, SCHEMA_VERSION};
 use serde_json::json;
 use std::{
     fs::OpenOptions,
-    io::{IsTerminal, Read},
+    io::{IsTerminal, Read, Write},
     os::unix::fs::OpenOptionsExt,
     path::PathBuf,
     time::Duration,
@@ -470,7 +470,10 @@ fn dispatch(cli: &Cli) -> Result<i32> {
             print_record(&record, false, cli.json, cli.color)?;
             return Ok(match record.state {
                 State::Stopping => {
-                    eprintln!(
+                    // The diagnostic is best-effort so a broken stderr pipe
+                    // cannot replace the stop result with a panic.
+                    let _ = writeln!(
+                        std::io::stderr(),
                         "proclease: timed out waiting for job {} to stop. Last observed state was stopping.",
                         record.id
                     );
