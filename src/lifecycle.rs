@@ -1049,7 +1049,7 @@ fn exchange_control(
 }
 
 fn wait_for_stop(store: &Store, id: &str, mut record: Record) -> Result<Record> {
-    let deadline = Instant::now() + stop_bound(store.launch(id)?.grace_ms);
+    let deadline = Instant::now() + stored_stop_bound(store, id);
     while record.state.active() && Instant::now() < deadline {
         thread::sleep(TICK);
         record = store.observed_record(id)?;
