@@ -417,11 +417,12 @@ Repeated stop while stopping polls existing state, so it can proceed while the
 shutdown socket is idle. After a Stop acknowledgment, unreadable launch
 metadata leaves the client waiting within the maximum stop bound. If the
 endpoint closes and cleanup cannot be verified after the finalization window,
-the CLI returns the job as `unknown` and exits 1. When two foreground stops
-reach the same file-control batch, the client receiving `job is already stopping`
-with a `stopping` record waits for the shutdown already in progress. A transport
-failure racing with shutdown is reconciled against the latest record.
-Extensions are never automatically replayed.
+the CLI returns the job as `unknown` and exits 1. If the stop wait ends with
+the job still `stopping`, the CLI prints that record and exits 1. When two
+foreground stops reach the same file-control batch, the client receiving
+`job is already stopping` with a `stopping` record waits for the shutdown
+already in progress. A transport failure racing with shutdown is reconciled
+against the latest record. Extensions are never automatically replayed.
 
 Bulk stop (`stop --all`) is a client-side fan-out over the same
 per-job sockets, not a new service. It takes the root launch lock only while

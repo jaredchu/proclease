@@ -43,6 +43,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
 |-- SOURCE    Bulk stop awaits finalization with unreadable launch metadata
 |-- TESTED    Single-job stop uses the shared stop bound
+|-- TESTED    Single-job stop exits 1 when the wait ends in stopping
 |-- SOURCE    Portable skill leads with the ordinary managed preview workflow
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
@@ -158,6 +159,14 @@ record was returned as `stopped` with exit 0. An aged record without verified
 cleanup returned `unknown` with exit 1 and kept the job ID. A separate fixture
 allowed the full window to elapse and observed that same diagnostic after 12.02
 seconds. [Control behavior](architecture.md#consistency-and-retry-semantics)
+
+**Single-job stop timeout.** When the wait ends with the job still
+`stopping`, the CLI prints that record and exits 1. The socket regression
+keeps the endpoint reachable after acknowledging Stop, leaves the launch
+metadata unreadable, and measures at least 12 seconds before checking the
+job state, ID and exit status. On macOS arm64 it reproduced exit 0 before
+the fix and passed afterward.
+[Control behavior](architecture.md#consistency-and-retry-semantics)
 
 **Guardian spawn failure.** When the keeper exits during startup, the launcher
 rereads the saved job record so it can report the original launch failure. A
