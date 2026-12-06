@@ -270,10 +270,9 @@ unavailable values are `null`. An unavailable group has `resources: null`.
   a parser error. The
   [compatibility matrix](https://github.com/jaredchu/proclease/blob/main/docs/agent-compatibility.md#fixed-workflow-results)
   records the agent profiles in which this retry was tested.
-- Single-job `stop` prints the observed record and exits 1 if the state becomes
-  `unknown` while waiting for shutdown. A `stopping` record can still accompany
-  exit status 0. Extending a stopping job is rejected. If a response is lost,
-  inspect `list` before retrying an operation.
+- Single-job `stop` prints the observed record and exits 1 if the wait ends
+  with state `stopping` or `unknown`. Extending a stopping job is rejected.
+  If a response is lost, inspect `list` before retrying an operation.
 
 <a id="bulk-stop-unreleased-source"></a>
 

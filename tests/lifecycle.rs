@@ -6,6 +6,7 @@ use std::{
     net::{SocketAddr, TcpStream},
     path::PathBuf,
     process::{Command, Output},
+    sync::mpsc,
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -2023,15 +2024,23 @@ fn foreign_pid_context_is_never_probed_inferred_finished_or_collected() {
     }
 }
 
+enum ForeignShutdown {
+    FinalizeAfter(Duration),
+    PastFinalizationWindow,
+    KeepEndpointOpen {
+        acknowledgment: mpsc::Sender<Instant>,
+        finished: mpsc::Receiver<()>,
+    },
+}
+
 /// Simulate a supervisor of a seeded job whose saved PID context stays
 /// foreign throughout shutdown. It ignores availability probes, accepts one
-/// Stop, saves `stopping`, then closes its endpoint. If `finalize_after` is
-/// absent, the last write is aged to model a shutdown past its finalization window.
+/// Stop and saves `stopping` before responding.
 fn foreign_supervisor(
     record_path: PathBuf,
     socket: PathBuf,
     mut record: Value,
-    finalize_after: Option<Duration>,
+    shutdown: ForeignShutdown,
 ) -> thread::JoinHandle<()> {
     use std::io::{Read, Write};
     let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
@@ -2043,7 +2052,7 @@ fn foreign_supervisor(
             fs::rename(&tmp, &record_path).unwrap();
         };
         let deadline = Instant::now() + Duration::from_secs(20);
-        loop {
+        let acknowledged_at = loop {
             assert!(Instant::now() < deadline, "no Stop request arrived");
             let mut stream = match listener.accept() {
                 Ok((stream, _)) => stream,
@@ -2079,7 +2088,7 @@ fn foreign_supervisor(
             record["state"] = serde_json::json!("stopping");
             record["reason"] = serde_json::json!("requested");
             save(&record);
-            if finalize_after.is_none() {
+            if matches!(shutdown, ForeignShutdown::PastFinalizationWindow) {
                 fs::File::options()
                     .write(true)
                     .open(&record_path)
@@ -2093,17 +2102,42 @@ fn foreign_supervisor(
             }))
             .unwrap();
             reply.push(b'\n');
+            let acknowledged_at = Instant::now();
             stream.write_all(&reply).unwrap();
-            break;
-        }
-        // The guardian's group is killed: its endpoint refuses connections.
-        drop(listener);
-        if let Some(delay) = finalize_after {
-            thread::sleep(delay);
-            record["state"] = serde_json::json!("stopped");
-            record["finished_at_ms"] = serde_json::json!(now_ms());
-            record["finalized_by_keeper"] = serde_json::json!(true);
-            save(&record);
+            break acknowledged_at;
+        };
+
+        match shutdown {
+            ForeignShutdown::KeepEndpointOpen {
+                acknowledgment,
+                finished,
+            } => {
+                acknowledgment.send(acknowledged_at).unwrap();
+                // Drain probes to keep the listening socket reachable.
+                while let Err(mpsc::RecvTimeoutError::Timeout) =
+                    finished.recv_timeout(Duration::from_millis(5))
+                {
+                    assert!(
+                        acknowledged_at.elapsed() < Duration::from_secs(20),
+                        "stop client did not finish"
+                    );
+                    match listener.accept() {
+                        Ok((_probe, _)) => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                        Err(error) => panic!("{error}"),
+                    }
+                }
+            }
+            ForeignShutdown::FinalizeAfter(delay) => {
+                // The endpoint closes before the keeper writes the final record.
+                drop(listener);
+                thread::sleep(delay);
+                record["state"] = serde_json::json!("stopped");
+                record["finished_at_ms"] = serde_json::json!(now_ms());
+                record["finalized_by_keeper"] = serde_json::json!(true);
+                save(&record);
+            }
+            ForeignShutdown::PastFinalizationWindow => {}
         }
     })
 }
@@ -2144,7 +2178,7 @@ fn stop_waits_for_final_record_when_pid_context_stays_foreign() {
             dir.join("record.json"),
             dir.join("ctl.sock"),
             record,
-            Some(Duration::from_millis(120)),
+            ForeignShutdown::FinalizeAfter(Duration::from_millis(120)),
         )
     };
     let persisted = |id: &str| -> Value {
@@ -2187,7 +2221,7 @@ fn stop_waits_for_final_record_when_pid_context_stays_foreign() {
 fn supervisor_with_unreadable_launch_metadata(
     fixture: &Fixture,
     id: &str,
-    finalize_after: Option<Duration>,
+    shutdown: ForeignShutdown,
 ) -> thread::JoinHandle<()> {
     let (mut record, _) = fixture.finished_template();
     for (field, value) in [
@@ -2216,7 +2250,7 @@ fn supervisor_with_unreadable_launch_metadata(
         dir.join("record.json"),
         dir.join("ctl.sock"),
         record,
-        finalize_after,
+        shutdown,
     )
 }
 
@@ -2224,8 +2258,11 @@ fn supervisor_with_unreadable_launch_metadata(
 fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
     let fixture = Fixture::new();
     let id = "0000000000c5";
-    let supervisor =
-        supervisor_with_unreadable_launch_metadata(&fixture, id, Some(Duration::from_millis(500)));
+    let supervisor = supervisor_with_unreadable_launch_metadata(
+        &fixture,
+        id,
+        ForeignShutdown::FinalizeAfter(Duration::from_millis(500)),
+    );
     let (ok, report) = fixture.bulk(&["--task", "unreadable-launch"]);
     supervisor.join().unwrap();
     assert!(ok, "{report}");
@@ -2242,8 +2279,11 @@ fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
 fn single_stop_awaits_final_record_with_unreadable_launch_metadata() {
     let fixture = Fixture::new();
     let id = "0000000000c6";
-    let supervisor =
-        supervisor_with_unreadable_launch_metadata(&fixture, id, Some(Duration::from_millis(500)));
+    let supervisor = supervisor_with_unreadable_launch_metadata(
+        &fixture,
+        id,
+        ForeignShutdown::FinalizeAfter(Duration::from_millis(500)),
+    );
     let output = fixture.command(&["stop", id]).output().unwrap();
     supervisor.join().unwrap();
 
@@ -2259,7 +2299,11 @@ fn single_stop_awaits_final_record_with_unreadable_launch_metadata() {
 fn single_stop_reports_unverified_cleanup_with_unreadable_launch_metadata() {
     let fixture = Fixture::new();
     let id = "0000000000c7";
-    let supervisor = supervisor_with_unreadable_launch_metadata(&fixture, id, None);
+    let supervisor = supervisor_with_unreadable_launch_metadata(
+        &fixture,
+        id,
+        ForeignShutdown::PastFinalizationWindow,
+    );
     let output = fixture.command(&["stop", id]).output().unwrap();
     supervisor.join().unwrap();
 
@@ -2272,6 +2316,46 @@ fn single_stop_reports_unverified_cleanup_with_unreadable_launch_metadata() {
         .as_str()
         .unwrap()
         .contains("cleanup is not verified"));
+}
+
+#[test]
+fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
+    let fixture = Fixture::new();
+    let id = "0000000000c8";
+    let (acknowledgment, receipt) = mpsc::channel();
+    let (finished, wait_for_finish) = mpsc::channel();
+    let supervisor = supervisor_with_unreadable_launch_metadata(
+        &fixture,
+        id,
+        ForeignShutdown::KeepEndpointOpen {
+            acknowledgment,
+            finished: wait_for_finish,
+        },
+    );
+    let mut child = scopeguard_child(
+        fixture
+            .command(&["stop", id])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let acknowledged_at = receipt.recv_timeout(Duration::from_secs(5)).unwrap();
+    wait_for(Duration::from_secs(18), || child.0.try_wait().unwrap());
+    let elapsed = acknowledged_at.elapsed();
+    drop(finished);
+    supervisor.join().unwrap();
+
+    let output = child.finish();
+    let result = parse(&output);
+    assert!(
+        elapsed >= Duration::from_secs(12),
+        "returned after {elapsed:?}"
+    );
+    assert_eq!(result["job"]["id"], id, "{result}");
+    assert_eq!(result["job"]["state"], "stopping", "{result}");
+    assert_eq!(result["job"]["reason"], "requested", "{result}");
+    assert_eq!(output.status.code(), Some(1), "{result}");
 }
 
 #[test]
@@ -2299,8 +2383,12 @@ fn single_stop_exits_nonzero_when_the_final_state_is_unknown() {
         ],
     );
     let dir = fixture.state.join(id);
-    let supervisor =
-        foreign_supervisor(dir.join("record.json"), dir.join("ctl.sock"), record, None);
+    let supervisor = foreign_supervisor(
+        dir.join("record.json"),
+        dir.join("ctl.sock"),
+        record,
+        ForeignShutdown::PastFinalizationWindow,
+    );
     let output = fixture.command(&["stop", id]).output().unwrap();
     supervisor.join().unwrap();
 

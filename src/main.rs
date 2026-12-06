@@ -468,7 +468,8 @@ fn dispatch(cli: &Cli) -> Result<i32> {
         Commands::Stop { id: Some(id), .. } => {
             let record = lifecycle::control(&store, id, Control::Stop)?;
             print_record(&record, false, cli.json, cli.color)?;
-            return Ok(if record.state == State::Unknown { 1 } else { 0 });
+            let incomplete = matches!(record.state, State::Stopping | State::Unknown);
+            return Ok(if incomplete { 1 } else { 0 });
         }
         Commands::Stop {
             id: None,
