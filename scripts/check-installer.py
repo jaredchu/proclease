@@ -35,7 +35,16 @@ shutil.copyfile(Path(os.environ["TEST_RELEASE_ASSETS"])/url.rsplit("/",1)[1],out
     subprocess.run(command, env=env, check=True)
     binary = path / "bin/proclease"
     original = binary.read_bytes()
-    assert list((path / "data/proclease/skills").glob("*/SKILL.md"))
+    installed_skills = list((path / "data/proclease/skills").glob("proclease-*/SKILL.md"))
+    assert len(installed_skills) == 1, "expected one installed ProcLease skill"
+    installed_skill = installed_skills[0].parent
+    source_skill = repo / "skills/proclease"
+    for source in sorted(source_skill.rglob("*.md")):
+        relative = source.relative_to(source_skill)
+        installed = installed_skill / relative
+        assert installed.is_file() and installed.read_bytes() == source.read_bytes(), (
+            f"installer did not preserve skill file {relative}"
+        )
     checksum.write_text("0" * 64 + f"  {archive.name}\n")
     failure = subprocess.run(command, env=env, capture_output=True, text=True)
     assert failure.returncode != 0 and "checksum mismatch" in failure.stderr

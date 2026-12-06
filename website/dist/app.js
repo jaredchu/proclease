@@ -1,4 +1,4 @@
-const release = "https://github.com/jaredchu/proclease/releases/download/v0.1.12/";
+const release = "https://github.com/jaredchu/proclease/releases/download/v0.1.13/";
 const command = document.querySelector("#install-command");
 const agentOptions = document.querySelector("#agent");
 const download = document.querySelector("#download");
@@ -16,7 +16,7 @@ function updateCommand() {
   ].join("\n");
 }
 function updateDownload() {
-  download.href = release + "proclease-v0.1.12-" + checked("platform") + ".tar.gz";
+  download.href = release + "proclease-v0.1.13-" + checked("platform") + ".tar.gz";
 }
 // Sync with any choice the browser restored before this script ran.
 updateCommand();

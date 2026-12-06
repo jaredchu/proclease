@@ -12,7 +12,7 @@ lease expires. It includes an optional skill for coding agents.
 [Set up the agent skill](#install-the-skill) ·
 [Website](https://proclease.com/)
 
-**Public beta.** Start with the v0.1.12 CLI on macOS arm64 or glibc Linux x86_64.
+**Public beta.** Start with the v0.1.13 CLI on macOS arm64 or glibc Linux x86_64.
 The v0.1.11 beta verified detached Vite in Codex CLI on macOS arm64. Other
 targets and agent profiles are experimental. ProcLease is MIT-licensed
 and runs locally. [v0.1.11 beta validation](https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02)
@@ -25,10 +25,10 @@ neither Rust nor sudo. Linux archives use glibc, and macOS archives require
 macOS 15 or later. The macOS binaries are ad hoc signed and await Developer ID
 signing and notarization.
 
-1. Download the installer and [review the script](https://github.com/jaredchu/proclease/blob/v0.1.12/install.sh).
+1. Download the installer and [review the script](https://github.com/jaredchu/proclease/blob/v0.1.13/install.sh).
 
    ```sh
-   curl -fsSLo proclease-install.sh https://github.com/jaredchu/proclease/releases/download/v0.1.12/install.sh
+   curl -fsSLo proclease-install.sh https://github.com/jaredchu/proclease/releases/download/v0.1.13/install.sh
    ```
 
 2. Install the CLI and check that your shell can find it.
@@ -39,7 +39,7 @@ signing and notarization.
      proclease --version
    ```
 
-   Expect `proclease 0.1.12`. If a new terminal can't find the command, add
+   Expect `proclease 0.1.13`. If a new terminal can't find the command, add
    the `export PATH` line to your shell's startup file. The optional agent
    skill can be installed [after the CLI](#install-the-skill).
 
@@ -62,7 +62,7 @@ its project directory. Copy the returned job ID to check
 ## Manual download
 
 For manual installation, download an archive from the
-[v0.1.12 public beta](https://github.com/jaredchu/proclease/releases/tag/v0.1.12),
+[v0.1.13 public beta](https://github.com/jaredchu/proclease/releases/tag/v0.1.13),
 verify it against `SHA256SUMS`, extract it and place `proclease` on PATH. Each
 archive includes the skill, README and MIT license. From v0.1.11, every
 archive and the installer also carry signed GitHub build provenance. With the GitHub CLI, confirm that a download was built by this
@@ -74,7 +74,7 @@ gh attestation verify proclease-VERSION-TARGET.tar.gz --repo jaredchu/proclease 
 ```
 
 v0.1.10 and earlier releases have checksums only. See the
-[release notes](https://github.com/jaredchu/proclease/blob/v0.1.12/docs/releases/v0.1.12.md#public-beta)
+[release notes](https://github.com/jaredchu/proclease/blob/v0.1.13/docs/releases/v0.1.13.md#public-beta)
 for tested platforms and signing limits.
 
 ## Build
@@ -126,7 +126,7 @@ details and preview URLs. It switches to a stacked layout in narrow terminals. C
 for terminals; `NO_COLOR`, `TERM=dumb` or `--color never` disables them, and
 `--color always` forces them. Redirected output and JSON stay uncolored by default.
 
-![ProcLease terminal table showing example jobs](https://raw.githubusercontent.com/jaredchu/proclease/v0.1.12/docs/assets/terminal-preview.png)
+![ProcLease terminal table showing example jobs](https://raw.githubusercontent.com/jaredchu/proclease/v0.1.13/docs/assets/terminal-preview.png)
 
 A real disposable worker and synthetic history rows shown with
 `proclease watch --all`; the default view briefly shows recently finished jobs
@@ -449,9 +449,11 @@ the packaged version.
 The installer also offers `--skills claude` and `--skills both` for
 experimental configurations. Browse the [ProcLease skill on skills.sh](https://www.skills.sh/jaredchu/proclease/proclease).
 
-For a manual install, including after a Cargo install, the same [skill folder](https://github.com/jaredchu/proclease/blob/v0.1.12/skills/proclease/SKILL.md) works as an instruction-only
-skill in both hosts. With `proclease` on the executor's PATH, link the folder into
-each host you use:
+For a manual install, including after a Cargo install, use the complete skill
+directory for the version you want to use. The v0.1.13 archive includes
+the [release skill](https://github.com/jaredchu/proclease/tree/v0.1.13/skills/proclease)
+and its four packaged references. With `proclease` on the executor's PATH,
+link the chosen directory into each host you use:
 
 ```sh
 mkdir -p ~/.agents/skills ~/.claude/skills
@@ -643,6 +645,7 @@ release's notes are in [docs/releases](https://github.com/jaredchu/proclease/tre
 | v0.1.9 | `run --foreground` with file-based control |
 | v0.1.11 | Records from an earlier boot of the same machine are finished and collected; absent supervision reads `interrupted`, not `unknown`; the shutdown grace ends once the group has exited; a signalled foreground session records `stopped`/`requested` instead of `interrupted`/`supervision_lost`; bidirectional formatting characters are escaped; release archives carry signed build provenance |
 | v0.1.12 | Concurrent foreground stops share shutdown; a stop that ends with `unknown` exits nonzero; interrupted launch reservations can release retry keys; invalid capture markers cannot block history collection |
+| v0.1.13 | Bulk stop and status readback allow bounded finalization when launch metadata is unreadable. The portable skill ships with four references for conditional workflows. |
 
 ## Development
 
@@ -674,4 +677,4 @@ Created and maintained by [Jared Chu](https://github.com/jaredchu), with
 Codex led the initial implementation and documentation. Claude, through Claude
 Code, contributed independent review and validation.
 
-Released under the [MIT license](https://github.com/jaredchu/proclease/blob/v0.1.12/LICENSE).
+Released under the [MIT license](https://github.com/jaredchu/proclease/blob/v0.1.13/LICENSE).

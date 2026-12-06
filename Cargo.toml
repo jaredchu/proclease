@@ -1,6 +1,6 @@
 [package]
 name = "proclease"
-version = "0.1.12"
+version = "0.1.13"
 edition = "2021"
 rust-version = "1.89"
 description = "Put an explicit lifetime on development processes started by coding agents"
@@ -15,7 +15,7 @@ publish = ["crates-io"]
 include = [
     "/src/",
     "/tests/",
-    "/skills/proclease/SKILL.md",
+    "/skills/proclease/",
     "/README.md",
     "/LICENSE",
 ]
