@@ -13,6 +13,16 @@ Read `README.md`, `docs/project-context.md`, and the affected source before chan
 - Domain, DNS, publishing, package releases and global skill installation require their own task scope. A local commit does not publish the project.
 - Standing exception for this repository's website only: pushing or merging reviewed changes to `main`, or manually dispatching the website workflow on current `main`, automatically deploys proclease.com through [`website.yml`](.github/workflows/website.yml). Do not deploy other refs or other repositories this way. GitHub and binary releases, crates, domains, DNS and global skill installation keep separate scope; see [website publication](website/README.md#publish).
 
+## Design and development philosophy
+
+Give AI agents real engineering work with clear acceptance checks. Build workflows that adapt as models improve, and test them with the models you use today.
+
+Keep workflows as simple as their acceptance checks allow. Test behavior
+changes with a representative task on the affected models and clients in current
+use. For each workaround, record the affected setup, the observed failure, and
+a removal check. Recheck as models and clients improve, and retire the
+workaround when the affected setups pass without it.
+
 ## Context maintenance
 
 ```text
