@@ -2322,12 +2322,11 @@ fn single_stop_reports_unverified_cleanup_with_unreadable_launch_metadata() {
     assert!(output.stderr.is_empty(), "{output:?}");
 }
 
-fn single_stop_full_fallback(id: &str, flags: &[&str], stderr: Stdio) -> Output {
-    let fixture = Fixture::new();
+fn single_stop_full_fallback(fixture: &Fixture, id: &str, command: &mut Command) -> Output {
     let (acknowledgment, receipt) = mpsc::channel();
     let (finished, wait_for_finish) = mpsc::channel();
     let supervisor = supervisor_with_unreadable_launch_metadata(
-        &fixture,
+        fixture,
         id,
         ForeignShutdown::KeepEndpointOpen {
             acknowledgment,
@@ -2335,13 +2334,10 @@ fn single_stop_full_fallback(id: &str, flags: &[&str], stderr: Stdio) -> Output 
         },
     );
     let mut child = scopeguard_child(
-        fixture
-            .cli()
-            .args(flags)
-            .args(["stop", id])
+        command
             .env("COLUMNS", "80")
             .stdout(Stdio::piped())
-            .stderr(stderr)
+            .stderr(Stdio::piped())
             .spawn()
             .unwrap(),
     );
@@ -2369,8 +2365,9 @@ fn assert_single_stop_timeout_message(output: &Output, id: &str) {
 
 #[test]
 fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
+    let fixture = Fixture::new();
     let id = "0000000000c8";
-    let output = single_stop_full_fallback(id, &["--json"], Stdio::piped());
+    let output = single_stop_full_fallback(&fixture, id, &mut fixture.command(&["stop", id]));
     let result = parse(&output);
     assert_eq!(result["job"]["id"], id, "{result}");
     assert_eq!(result["job"]["state"], "stopping", "{result}");
@@ -2381,8 +2378,13 @@ fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
 
 #[test]
 fn single_stop_timeout_reports_human_output() {
+    let fixture = Fixture::new();
     let id = "0000000000c9";
-    let output = single_stop_full_fallback(id, &["--color", "never"], Stdio::piped());
+    let output = single_stop_full_fallback(
+        &fixture,
+        id,
+        fixture.cli().args(["--color", "never", "stop", id]),
+    );
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = std::str::from_utf8(&output.stdout).unwrap();
     assert!(
@@ -2397,10 +2399,35 @@ fn single_stop_timeout_reports_human_output() {
 
 #[test]
 fn single_stop_timeout_preserves_exit_status_with_broken_stderr() {
+    let fixture = Fixture::new();
     let id = "0000000000ca";
-    let (reader, writer) = std::io::pipe().unwrap();
-    drop(reader);
-    let output = single_stop_full_fallback(id, &["--json"], Stdio::from(writer));
+    let cli = fixture.command(&["stop", id]);
+    // Create the pipe after spawning a separate process. A concurrent spawn
+    // in the test runner cannot inherit its read end before close-on-exec.
+    let mut command = Command::new("/usr/bin/python3");
+    command
+        .arg("-c")
+        .arg(
+            r#"
+import os
+import sys
+
+reader, writer = os.pipe()
+os.close(reader)
+try:
+    os.write(writer, b"x")
+except BrokenPipeError:
+    pass
+else:
+    raise RuntimeError("expected a broken stderr pipe")
+os.dup2(writer, 2)
+os.close(writer)
+os.execv(sys.argv[1], sys.argv[1:])
+"#,
+        )
+        .arg(cli.get_program())
+        .args(cli.get_args());
+    let output = single_stop_full_fallback(&fixture, id, &mut command);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let result = parse(&output);
     assert_eq!(result["job"]["id"], id, "{result}");
