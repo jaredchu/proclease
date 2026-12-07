@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#141d25">
   <title>ProcLease v0.1.9 lifecycle experiments: expiry, failures and retries</title>
-  <meta name="description" content="Scripted tests of the published ProcLease v0.1.9 binaries on macOS arm64 and Linux x86_64: expiry, supervisor and launcher failures, and keyed retries. 1,140 of 1,140 trials passed, with methods and limits.">
+  <meta name="description" content="ProcLease v0.1.9 passed 1,140 scripted lifecycle trials on macOS and Linux. Read the methods and limits, plus the v0.1.13 upgrade and bulk-stop checks.">
   <link rel="canonical" href="https://proclease.com/experiments/">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
@@ -13,7 +13,7 @@
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="ProcLease">
   <meta property="og:title" content="ProcLease v0.1.9 lifecycle experiments">
-  <meta property="og:description" content="Scripted expiry, failure and retry tests of the published v0.1.9 binaries on macOS and Linux, judged by independent process and port observation.">
+  <meta property="og:description" content="Scripted v0.1.9 lifecycle trials on macOS and Linux, plus separately scoped v0.1.13 upgrade and bulk-stop verification.">
   <meta property="og:url" content="https://proclease.com/experiments/">
   <meta property="og:image" content="https://proclease.com/assets/social.png">
   <meta property="og:image:width" content="1200">
@@ -40,7 +40,7 @@
       <h1 id="exp-title">1,140 scripted trials. <span>Every cleanup inside its declared bound.</span></h1>
       <p class="intro">We ran the published v0.1.9 binaries on native macOS arm64 and Linux x86_64: expiry, killed supervisors, an interrupted launcher with blocked output, and keyed retries. An independent observer decided each cleanup by watching the service processes and their port, not by asking ProcLease. All 570 trials on each platform passed. The total includes 1,020 product trials and 120 observer controls. These figures come from the primary series, run with the amended observer of protocol version 2. An earlier series with the first observer also passed and stays published separately. These are scripted host CLI tests, not agent sessions, and not a benchmark.</p>
       <div class="exp-links"><a class="text-link with-icon" href="https://github.com/jaredchu/proclease/blob/main/docs/experiments/v0.1.9/README.md">Full report<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a><a class="text-link with-icon" href="https://github.com/jaredchu/proclease/blob/main/docs/experiments/v0.1.9/protocol.md">Protocol and pass criteria<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a><a class="text-link with-icon" href="https://github.com/jaredchu/proclease/tree/main/docs/experiments/v0.1.9/results">Result data<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a><a class="text-link with-icon" href="https://github.com/jaredchu/proclease/blob/main/scripts/experiments-v019.py">Harness<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div>
-      <p class="intro">The later <a class="text-link" href="https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02">v0.1.11 beta verification</a> covered both CLI modes on macOS arm64 and glibc Linux x86_64. Its packaged-skill checks covered detached Vite in Codex CLI on macOS arm64.</p>
+      <p class="intro">The later <a class="text-link" href="https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02">v0.1.11 beta verification</a> covered both CLI modes on macOS arm64 and glibc Linux x86_64. Its packaged-skill checks covered detached Vite in Codex CLI on macOS arm64. See also the <a class="text-link" href="#v0113-upgrade-and-shutdown">v0.1.13 upgrade and shutdown checks</a>.</p>
     </section>
 
     <div class="wrap spec-strip mono" aria-label="Experiment totals"><div><strong>570/570</strong><span>MACOS ARM64 PASSED</span></div><div><strong>570/570</strong><span>LINUX X86_64 PASSED</span></div><div><strong>0</strong><span>FAILED, TIMED OUT OR ERRORED</span></div></div>
@@ -112,6 +112,14 @@
       </ul>
       <p>The first counted series used an observer that ignored <code>ps</code> failures and counted 21 such samples as stopped. It also passed 570 of 570 trials per platform, but it is kept as a separate, earlier dataset. The primary series repeated every trial with the amended observer.</p>
       <p><a href="https://github.com/jaredchu/proclease/blob/main/docs/experiments/v0.1.9/README.md">Read the full report</a> for artifact hashes, host conditions, every timing and the reproduction steps.</p>
+    </section>
+
+    <section id="v0113-upgrade-and-shutdown" class="wrap exp-section" aria-labelledby="v0113-title">
+      <p class="eyebrow mono">RELEASE VERIFICATION / v0.1.13</p>
+      <h2 id="v0113-title">Upgrading and confirming <span>the final job state.</span></h2>
+      <p>An isolated macOS arm64 upgrade from v0.1.12 to v0.1.13 preserved the running job's ID, process, deadline, and log, as well as finished job history. A keyed retry returned the original job and expiry. An exact-ID stop reached a saved <code>stopped</code> record. The upgrade used <code>--skills none</code> and covered binary and versioned skill storage.</p>
+      <p>In a separate Ubuntu regression fixture with unreadable launch metadata, the supervisor acknowledged Stop and closed the control socket before saving the final state. The v0.1.13 bulk-stop path waits within the existing bound for the saved result. The fixture reached <code>stopped</code>. If cleanup still cannot be verified by the end of the window, the job is reported as <code>unknown</code>.</p>
+      <p><a href="https://github.com/jaredchu/proclease/blob/468e37f994725e301d0cc2a4b9d8decab5e4fea9/docs/project-context.md#v0113-release-candidate">Isolated upgrade verification</a> · <a href="https://github.com/jaredchu/proclease/blob/v0.1.13/docs/releases/v0.1.13.md#shutdown">Bulk-stop release notes</a> · <a href="https://github.com/jaredchu/proclease/actions/runs/47057159537/job/144083303393">Ubuntu regression run</a></p>
     </section>
   </main>
   <footer class="wrap footer"><a class="wordmark" href="/" aria-label="ProcLease home"><img src="/assets/icon.svg" width="24" height="24" alt="">ProcLease</a><p>Created by <a href="https://cv.jaredchu.com/">Jared Chu</a>.<br>Built with Codex and Claude contributions.</p><nav class="footer-links mono" aria-label="Project links"><a href="/">HOME</a><a class="with-icon" href="https://github.com/jaredchu/proclease#readme">DOCS<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a><a class="with-icon" href="https://github.com/jaredchu/proclease">SOURCE<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a><a class="with-icon" href="https://github.com/jaredchu/proclease/issues">SUPPORT / ISSUES<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a><a class="with-icon" href="https://github.com/jaredchu/proclease/blob/main/LICENSE">MIT LICENSE<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></nav></footer>

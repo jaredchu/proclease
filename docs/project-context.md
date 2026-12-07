@@ -332,6 +332,10 @@ and all five skill files in an isolated macOS arm64 setup.
 [Live install section](https://proclease.com/#install) ·
 [Website deployment](https://github.com/jaredchu/proclease/actions/runs/47614116749)
 
+The [upgrade and shutdown note](https://proclease.com/experiments/#v0113-upgrade-and-shutdown)
+summarizes the isolated macOS arm64 upgrade and the Ubuntu bulk-stop regression
+as separate release checks alongside the historical v0.1.9 trials.
+
 ## Canonical references
 
 - [Architecture and safety limits](architecture.md) · [Shared skill](../skills/proclease/SKILL.md)
