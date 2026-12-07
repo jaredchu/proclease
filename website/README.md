@@ -155,7 +155,7 @@ checks.
 Use curl or an identifying application User-Agent for automated HTTP checks;
 Cloudflare's Browser Integrity Check rejects the default Python `urllib` signature.
 See [Cloudflare's explanation](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/).
-The release links and installer in the v0.1.13 beta candidate share the same pin.
+The release links and installer share the same v0.1.13 pin.
 Update those pins together for a future release, and merge them to main only
 after its matching release assets are public; the pin check blocks deployment
 otherwise. See [the release procedure](../docs/releasing.md).
@@ -164,6 +164,16 @@ The "Why choose ProcLease?" FAQ links to the source-backed
 [comparison](../docs/comparison.md) on main. The homepage describes explicit
 expiry and scoped cleanup. Optional bounded readiness checks ship in v0.1.6;
 the README and shared skill document their observation-only limits.
+
+### v0.1.13 deployment
+
+On 2026-12-06, Website checks deployed `7df9f91` on `main`. All 16
+canonical responses matched the static files in that commit. The install
+section linked to the public v0.1.13 prerelease and all four native downloads.
+A clean isolated run of the live installer installed the macOS arm64
+executable and complete skill directory from the attested archive.
+[Passing deployment](https://github.com/jaredchu/proclease/actions/runs/47614116749) ·
+[Live install section](https://proclease.com/#install)
 
 ## Identity and type
 

@@ -35,16 +35,17 @@ agents, including Vite and Next.js. [Usage and support](../README.md)
 
 ```text
 Goal: a usable CLI and shared skill with verifiable releases
-|-- RELEASED  v0.1.12 on GitHub (prerelease) and crates.io
-|-- DEPLOYED  v0.1.12 website and installer verified against the release commit
-|-- VERIFIED  Four v0.1.12 native archives and installer with signed build provenance
+|-- RELEASED  v0.1.13 on GitHub (prerelease); v0.1.12 on crates.io
+|-- DEPLOYED  v0.1.13 website and installer verified against the release commit
+|-- VERIFIED  Four v0.1.13 native archives and installer with signed build provenance
+|-- TESTED    Isolated v0.1.12 upgrade using the attested v0.1.13 macOS arm64 archive
 |-- TESTED    Fresh v0.1.12 crates.io install and lease expiry on macOS arm64
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
-|-- SOURCE    Bulk stop awaits finalization with unreadable launch metadata
+|-- RELEASED  Bulk stop awaits finalization with unreadable launch metadata in v0.1.13
 |-- TESTED    Single-job stop uses the shared stop bound
 |-- TESTED    Single-job stop exits 1 when the wait ends in stopping, even with a broken stderr pipe
-|-- SOURCE    Portable skill leads with the ordinary managed preview workflow
+|-- RELEASED  Portable skill leads with the ordinary managed preview workflow in v0.1.13
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -169,8 +170,16 @@ exit 0 before the fix and passed afterward. The same regression verifies
 the job-specific timeout message on stderr and the JSON record on stdout.
 Additional checks cover the human-readable job table and timeout message,
 empty stderr for `stopped` and `unknown`, and exit 1 with the JSON record
-intact when the stderr pipe has no reader.
+intact when the stderr pipe has no reader. All five tests passed on macOS
+and Ubuntu for commit `0cbb3a4`.
+[CI results](https://github.com/jaredchu/proclease/actions/runs/47664054994) ·
 [Control behavior](architecture.md#consistency-and-retry-semantics)
+
+The broken-pipe fixture now creates the pipe in a child process and checks
+that a write fails before it starts the CLI. This avoids an inheritance
+window on macOS when the parent runs tests concurrently. On macOS arm64,
+the revised test observed exit 101 with the old diagnostic and passed with
+exit 1 on the current implementation. The full local suite passed.
 
 **Guardian spawn failure.** When the keeper exits during startup, the launcher
 rereads the saved job record so it can report the original launch failure. A
@@ -242,7 +251,7 @@ remain unmeasured. [Experiment report](experiments/v0.1.9/README.md) ·
 
 ### Portable skill workflow
 
-The unreleased [skill](../skills/proclease/SKILL.md) leads with launch, bounded
+The v0.1.13 [skill](https://github.com/jaredchu/proclease/tree/v0.1.13/skills/proclease) leads with launch, bounded
 readiness, handoff and cleanup by job ID. It uses the shared registry, preserves
 keyed retries and links to packaged guidance for foreground sessions, bulk stop,
 job state and resource diagnostics, and the tested Next.js polling recipe.
@@ -285,6 +294,43 @@ fixture used the example's environment prefix with a disposable command. Two
 requests in one registry produced distinct jobs, and retrying the first key
 returned its original ID and expiry. Both jobs finalized after exact-ID stops.
 The rebuilt archive and clean installer checks passed with the revised reference.
+
+### v0.1.13 release candidate
+
+On 2026-12-06, the v0.1.13 candidate `7df9f91` passed all four
+native release lanes on macOS arm64 and Intel and glibc Linux arm64 and
+x86_64. The jobs checked native architecture, formatting, Clippy, lifecycle
+tests, optimized builds, archive expiry and installer checksum handling.
+The combined checksum check passed. All four downloaded archives matched
+their checksums and packaged the five skill files.
+[Release workflow](https://github.com/jaredchu/proclease/actions/runs/47613302392) ·
+[Candidate release notes](https://github.com/jaredchu/proclease/blob/7df9f91eeae07555897bd7b66f21e9a6e35d473d/docs/releases/v0.1.13.md)
+
+An isolated macOS arm64 upgrade used the published v0.1.12 installer and
+archive and the CI-built v0.1.13 archive. It preserved the old versioned
+skill directory, finished history and a live job's ID, process, deadline
+and log. A keyed retry returned the original job and its original deadline.
+Stopping that ID reached a final `stopped` record. The check covered binary
+and versioned skill storage using `--skills none`.
+
+### v0.1.13 publication
+
+Published the GitHub prerelease on 2026-12-06 from `7df9f91`. Before
+publication, all four draft archives matched their individual and combined
+checksums. GitHub verified build provenance for the four archives and the
+installer against the release workflow, tag and source commit. The isolated
+v0.1.12 upgrade passed again with the attested macOS arm64 archive. Binary
+inspection found an ad hoc signature on arm64 and an unsigned Intel
+executable. The published notes state the distinction.
+[GitHub prerelease](https://github.com/jaredchu/proclease/releases/tag/v0.1.13) ·
+[Tagged build workflow](https://github.com/jaredchu/proclease/actions/runs/47613736741)
+
+The website deployed the same commit. All 16 live files and all ten public
+release assets matched the verified files. The GitHub links and all four
+archive URLs resolved, and the live installer installed the expected CLI
+and all five skill files in an isolated macOS arm64 setup.
+[Live install section](https://proclease.com/#install) ·
+[Website deployment](https://github.com/jaredchu/proclease/actions/runs/47614116749)
 
 ## Canonical references
 
