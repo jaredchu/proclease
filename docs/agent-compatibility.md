@@ -1,5 +1,32 @@
 # Agent compatibility
 
+Freehand is the primary client for the ProcLease skill. Other agent clients
+receive best-effort support. Compatibility depends on the client, its
+execution profile and the application it starts.
+[Freehand setup](../README.md#install-in-freehand)
+
+## Freehand CLI check
+
+On 2026-12-15, two fresh headless Freehand 0.1.5 sessions used the published
+ProcLease v0.1.13 macOS arm64 archive on macOS 27.2.1. The archive matched the
+release checksum. The packaged skill and all four references were copied to
+`.agents/skills/proclease/`. Freehand listed the skill in the trusted project.
+Both sessions explicitly read it and reported the requested model
+`gpt-6.3-astra`. The test used a disposable Freehand profile and shared private
+ProcLease registry for a local Python HTTP preview.
+
+| Step | Observed result |
+| --- | --- |
+| Launch | Freehand started one keyed detached preview under a four-minute lease. It read the assigned loopback port from ProcLease logs, verified the page marker over HTTP, and confirmed the same running job and deadline in a later call. |
+| Handoff and cleanup | After the first session exited, a fresh session found the same active ID and deadline and verified the page still loaded. It stopped that ID and confirmed the final `stopped` record and closed port. A separate host check corroborated the saved deadline, terminal state and port closure. |
+
+This check covers one trusted project-local macOS arm64 CLI setup, with writes
+limited to the disposable test directory. The interactive trust prompt,
+user-scope installation, Vite and Next.js, Linux client behavior, and the
+Freehand desktop and browser interfaces remain outside this check.
+
+## Earlier compatibility results
+
 Local observations on 2026-11-12: first with published ProcLease **0.1.7**,
 then with an **unreleased local source build** that adds `run --reuse` and uses
 an opt-in Next.js polling configuration. That build still reports package
@@ -10,7 +37,8 @@ and application; a runtime test on an OS does not establish that an agent can
 launch there. Later that day, native Linux sessions exercised the same source
 commit; their results are [recorded below](#native-linux-results-2026-11-12).
 
-The implementation changes described here are included in the published v0.1.8 release.
+The implementation changes described in this historical series are included in
+the published v0.1.8 release.
 The rows below remain measurements of the stated earlier binaries and source
 builds; preparing or publishing v0.1.8 does not rerun those agent workflows.
 The later [foreground/file-control measurements](#session-scoped-foreground-mode-unreleased-source-2026-11-12)

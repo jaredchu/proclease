@@ -13,9 +13,9 @@ lease expires. It includes an optional skill for coding agents.
 [Website](https://proclease.com/)
 
 **Public beta.** Start with the v0.1.13 CLI on macOS arm64 or glibc Linux x86_64.
-The v0.1.11 beta verified detached Vite in Codex CLI on macOS arm64. Other
-targets and agent profiles are experimental. ProcLease is MIT-licensed
-and runs locally. [v0.1.11 beta validation](https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02)
+Freehand is the primary client for the optional agent skill. Other agent
+clients receive best-effort support. ProcLease is MIT-licensed and runs
+locally. [Agent compatibility](https://github.com/jaredchu/proclease/blob/main/docs/agent-compatibility.md)
 
 ## Install
 
@@ -108,7 +108,7 @@ features in a specific release.
 
 ```sh
 cd your-project
-proclease run --owner claude --task preview --ttl 2h -- npm run dev
+proclease run --owner freehand --task preview --ttl 2h -- npm run dev
 proclease list
 proclease list --json
 proclease list --json --resources
@@ -439,22 +439,36 @@ running inside a Linux VM or container.
 
 ## Install the skill
 
-For the macOS arm64 Codex workflow tested with v0.1.11, run
-`sh proclease-install.sh --skills codex` from the folder where you downloaded
-the installer. Start a fresh Codex session and invoke `$proclease` in a project. The tested
-`workspace-write` profile allows local networking and writes to the selected
-registry. The installer preserves unrelated skill folders. If it reports that
-it preserved an existing skill, check which copy Codex loads before relying on
-the packaged version.
+### Install in Freehand
 
-The installer also offers `--skills claude` and `--skills both` for
-experimental configurations. Browse the [ProcLease skill on skills.sh](https://www.skills.sh/jaredchu/proclease/proclease).
+1. Install [Freehand](https://github.com/microsoft/FreeHand), configure a model,
+   and check that `proclease --version` works in the terminal that starts it.
+2. Copy the complete [v0.1.13 skill directory](https://github.com/jaredchu/proclease/tree/v0.1.13/skills/proclease)
+   and its four references into your project's `.agents/skills/proclease/`.
+   Use the `skills/proclease` directory from the extracted release archive.
+   If you used the installer with default paths, the same files are under
+   `~/.local/share/proclease/skills/proclease-v0.1.13/`. Reuse a matching
+   project copy if one exists, and review any local changes before replacing it.
+3. Start `freehand` at the project root and accept its prompt if you trust
+   the folder. Run `freehand skills` from that root to check that it lists the
+   project-local copy. In a fresh session, ask Freehand to read
+   `.agents/skills/proclease/SKILL.md` and use it for your preview.
 
-For a manual install, including after a Cargo install, use the complete skill
-directory for the version you want to use. The v0.1.13 archive includes
-the [release skill](https://github.com/jaredchu/proclease/tree/v0.1.13/skills/proclease)
-and its four packaged references. With `proclease` on the executor's PATH,
-link the chosen directory into each host you use:
+Freehand uses the ProcLease registry selected by its shell. A later session
+needs access to the same registry and local control endpoint to inspect or
+stop a detached job by ID. See the
+[Freehand CLI check](https://github.com/jaredchu/proclease/blob/main/docs/agent-compatibility.md#freehand-cli-check).
+
+### Other clients
+
+The installer still offers `--skills codex`, `--skills claude` and
+`--skills both`. Start a fresh session and invoke `$proclease` in Codex or
+`/proclease` in Claude Code. The installer preserves unrelated skill folders.
+If it reports an existing skill, check which copy your client discovers.
+See the [earlier Codex beta check](https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02).
+
+For a manual install in either client, link the complete skill directory for
+the release you use, with `proclease` on the client's PATH.
 
 ```sh
 mkdir -p ~/.agents/skills ~/.claude/skills
@@ -462,10 +476,9 @@ ln -s /absolute/path/to/proclease/skills/proclease ~/.agents/skills/proclease
 ln -s /absolute/path/to/proclease/skills/proclease ~/.claude/skills/proclease
 ```
 
-Inspect any existing destination before installing; do not overwrite another
-skill. Invoke `$proclease` in Codex or `/proclease` in Claude Code. Host permissions
-still apply. A skill guides use; it does not intercept every command or grant
-local execution to a chat that does not already have it.
+Inspect any existing destination before installing. The skill uses the
+client's normal command tool and host permissions.
+[ProcLease on skills.sh](https://www.skills.sh/jaredchu/proclease/proclease)
 
 <a id="foreground-sessions-unreleased-source"></a>
 <a id="foreground-sessions-v019"></a>

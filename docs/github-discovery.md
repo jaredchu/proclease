@@ -14,7 +14,12 @@ The topics describe the implementation, purpose and supported hosts:
 
 - Purpose: `ai-agents`, `developer-tools`, `development-server`, `local-development`.
 - Process tooling: `cli`, `process-manager`, `process-supervisor`, `rust`.
-- Supported agent ecosystem: `agent-skills`, `claude-code`, `codex`, `codex-cli`.
+- Agent skill ecosystem: `agent-skills`.
+- Earlier client topics: `claude-code`, `codex`, `codex-cli`.
+
+The earlier client tags and preview below predate the
+[Freehand-first support scope](agent-compatibility.md). The current setup
+guide leads with Freehand.
 
 Keep topics tied to shipped behavior and actual integrations. GitHub's maximum
 of 20 is a limit, not a target. Default repository search uses the name,

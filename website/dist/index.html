@@ -95,14 +95,14 @@
 
     <div class="wrap spec-strip mono" aria-label="ProcLease defaults"><div><strong>02h</strong><span>DEFAULT LEASE</span></div><div><strong>24h</strong><span>MAX TOTAL LIFETIME</span></div><div><strong>01</strong><span>SHARED LIST BY DEFAULT</span></div></div>
 
-    <section class="wrap section install-section" id="install" aria-labelledby="install-title"><div class="section-heading"><h2 id="install-title">Install <span>ProcLease.</span></h2><p>Start with the v0.1.13 CLI on macOS arm64 or glibc Linux x86_64. The v0.1.11 beta verified the optional detached Vite workflow in Codex on macOS arm64. <a href="https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02">See v0.1.11 beta validation</a>.</p><a class="release-link mono with-icon" href="https://github.com/jaredchu/proclease/releases/tag/v0.1.13">v0.1.13 / PUBLIC BETA<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div>
+    <section class="wrap section install-section" id="install" aria-labelledby="install-title"><div class="section-heading"><h2 id="install-title">Install <span>ProcLease.</span></h2><p>Start with the v0.1.13 CLI on macOS arm64 or glibc Linux x86_64. After installing the CLI, you can <a href="#agent-title">set up the optional skill in Freehand</a>.</p><a class="release-link mono with-icon" href="https://github.com/jaredchu/proclease/releases/tag/v0.1.13">v0.1.13 / PUBLIC BETA<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div>
       <div class="install-panel"><div class="install-tabs" role="tablist" aria-label="Installation method" hidden><button id="tab-quick" role="tab" aria-selected="true" aria-controls="panel-quick" tabindex="0" type="button">Quick install</button><button id="tab-manual" role="tab" aria-selected="false" aria-controls="panel-manual" tabindex="-1" type="button">Manual download</button></div>
         <div class="install-content" id="panel-quick" role="tabpanel" aria-labelledby="tab-quick">
           <div class="command-example">
             <p>Download and <a href="https://github.com/jaredchu/proclease/blob/v0.1.13/install.sh">review the installer</a> in the folder where you will run it.</p>
             <pre class="code-block" role="region" tabindex="0" aria-label="Installer download command"><code>curl -fsSLo proclease-install.sh https://proclease.com/install.sh</code></pre>
           </div>
-          <fieldset class="install-options" id="agent" hidden><legend class="mono">INSTALL SKILLS FOR</legend><div class="choices"><label class="choice"><input type="radio" name="agent" value="both"><span>Codex + Claude Code (experimental)</span></label><label class="choice"><input type="radio" name="agent" value="codex"><span>Codex</span></label><label class="choice"><input type="radio" name="agent" value="claude"><span>Claude Code (experimental)</span></label><label class="choice"><input type="radio" name="agent" value="none" checked><span>CLI only</span></label></div></fieldset>
+          <fieldset class="install-options" id="agent" hidden><legend class="mono">OPTIONAL SKILL INSTALLER SETTINGS</legend><div class="choices"><label class="choice"><input type="radio" name="agent" value="both"><span>Codex + Claude Code</span></label><label class="choice"><input type="radio" name="agent" value="codex"><span>Codex</span></label><label class="choice"><input type="radio" name="agent" value="claude"><span>Claude Code</span></label><label class="choice"><input type="radio" name="agent" value="none" checked><span>CLI only</span></label></div></fieldset>
           <div class="command-example">
             <p>Run these commands to install ProcLease and check the version.</p>
             <pre class="code-block" role="region" tabindex="0" aria-label="Installation command"><code id="install-command">sh proclease-install.sh &amp;&amp;
@@ -125,7 +125,7 @@
 sleep 8
 proclease list --all</code></pre>
       </div>
-      <p>For a dev server, run <code>proclease run --ttl 30m -- npm run dev</code> from its project directory. <a href="https://github.com/jaredchu/proclease#install-the-skill">Set up the optional agent skill</a> to use the same workflow from Codex.</p>
+      <p>For a dev server, run <code>proclease run --ttl 30m -- npm run dev</code> from its project directory. <a href="#agent-title">Set up the optional agent skill</a> to use the same workflow from Freehand.</p>
     </section>
 
     <section class="wrap section how" id="how" aria-labelledby="how-title">
@@ -141,7 +141,7 @@ proclease list --all</code></pre>
       <div class="demo-block">
         <div class="terminal" aria-label="Interactive illustration of a process lease">
           <div class="terminal-bar mono"><svg class="icon terminal-symbol" aria-hidden="true" focusable="false"><use href="#i-terminal"/></svg><span>proclease watch</span><span class="terminal-label">DEMO</span></div>
-          <div class="terminal-command mono"><span class="muted">$</span> proclease run --owner codex<br><span class="indent">--ttl 2h -- npm run dev</span></div>
+          <div class="terminal-command mono"><span class="muted">$</span> proclease run --owner freehand<br><span class="indent">--ttl 2h -- npm run dev</span></div>
           <div class="terminal-body mono">
             <div class="table-label"><span>LOCAL DEVELOPMENT</span><span id="demo-count">01 ACTIVE</span></div>
             <div class="demo-job"><div><span class="muted">JOB</span><strong>a7f39c2e108b</strong></div><span id="demo-state" class="job-state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-point-filled"/></svg><span class="label">running</span></span></div>
@@ -159,7 +159,7 @@ proclease list --all</code></pre>
 
     <section class="principles" aria-labelledby="principles-title"><div class="wrap principles-inner"><div><p class="eyebrow mono">SMALL BY DESIGN</p><h2 id="principles-title">Local supervision. <span>Explicit deadlines.</span></h2><p>A focused local tool for the dev server an agent starts and everyone forgets. No hosted service needed to run the CLI.</p></div><dl class="contract"><div><dt>Reads don’t renew</dt><dd>Checking status, logs or resources leaves the lease unchanged.</dd></div><div><dt>History stays bounded</dt><dd>Up to five completions stay visible for 30 seconds. Finished history is retained for 24 hours or the newest 100 jobs.</dd></div><div><dt>Control stays explicit</dt><dd>Jobs are supervised individually. No shared service accepts arbitrary commands from another execution context.</dd></div></dl></div></section>
 
-    <section class="wrap section agent-section" aria-labelledby="agent-title"><div><p class="eyebrow mono">THE AGENT SKILL</p><h2 id="agent-title">Set up the <span>agent skill.</span></h2><p>The skill guides Codex and Claude Code through launch, readiness and cleanup. The v0.1.11 beta verified detached Vite in Codex on macOS arm64 with local networking and registry writes permitted. Other profiles are experimental. Start a new agent session after installation.</p></div><div class="agent-details"><div><span class="mono">CODEX</span><code>$proclease</code></div><div><span class="mono">CLAUDE CODE</span><code>/proclease</code></div><p>Skills guide behavior; they don’t intercept every shell command or grant extra execution permissions.</p><a class="small-link with-icon" href="https://github.com/jaredchu/proclease/tree/v0.1.13/skills/proclease">Read the shared skill<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div></section>
+    <section class="wrap section agent-section" aria-labelledby="agent-title"><div><p class="eyebrow mono">THE AGENT SKILL</p><h2 id="agent-title">Set up the skill <span>in Freehand.</span></h2><p>Freehand is the primary client for the ProcLease skill. The skill guides launch, readiness, handoff and cleanup. Other agent clients receive best-effort support.</p></div><div class="agent-details"><p>Copy the packaged skill into your trusted project's <code>.agents/skills/proclease/</code>. Start a fresh Freehand session and ask it to read the skill before starting a preview.</p><a class="small-link with-icon" href="https://github.com/jaredchu/proclease#install-in-freehand">Follow the Freehand setup guide<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up-right"/></svg></a></div></section>
 
     <section class="wrap section faq-section" id="faq" aria-labelledby="faq-title"><div><p class="eyebrow mono">KNOW THE BOUNDARY</p><h2 id="faq-title">A few details <span>before you run.</span></h2></div><div class="faq">
       <details open><summary>What is ProcLease?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></summary><p>ProcLease starts local development services with a deadline, gives you status and logs, and stops managed process groups at expiry. It is an MIT-licensed CLI with an optional agent skill.</p></details>
@@ -177,7 +177,7 @@ proclease list --all</code></pre>
       <details>
         <summary>What are the current support limits?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></summary>
         <p>The v0.1.13 CLI beta covers detached and foreground modes on macOS arm64 and glibc Linux x86_64. In either launch mode, the service itself must stay in the foreground. See the <a class="small-link" href="https://github.com/jaredchu/proclease/blob/v0.1.13/docs/releases/v0.1.13.md#public-beta">v0.1.13 release notes</a> for experimental platforms.</p>
-        <p>The <a class="small-link" href="https://github.com/jaredchu/proclease/blob/main/docs/verification.md#v0111-scoped-beta-validation-2026-12-02">v0.1.11 verification</a> tested the packaged skill with detached Vite in Codex CLI on macOS arm64.</p>
+        <p>Freehand is the primary agent client. See the <a class="small-link" href="https://github.com/jaredchu/proclease/blob/main/docs/agent-compatibility.md#freehand-cli-check">Freehand CLI check</a> and earlier compatibility results.</p>
         <p>No Windows, Docker management, auto-restart or arbitrary PID adoption. A descendant that creates a new group can escape cleanup. Use native VM storage for state. Deadlines use wall time.</p>
       </details>
     </div></section>
