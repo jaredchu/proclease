@@ -4,10 +4,15 @@
 
 ProcLease gives local development services explicit lifetimes. The Rust CLI
 and portable skill target macOS and Linux foreground processes used by coding
-agents, including Vite and Next.js. [Usage and support](../README.md)
+agents, including Vite and Next.js. Freehand is the primary client for the
+skill. Other clients receive best-effort support. [Usage and support](../README.md)
 
 ## Decisions and authority
 
+- On 2026-12-15, the maintainer selected Freehand as the focus for agent
+  workflow development, setup guidance and verification. The CLI continues to
+  run from a regular terminal or a capable host command tool.
+  [Agent compatibility](agent-compatibility.md)
 - Per-job supervisors run in the caller's execution context. The project
   preserves host sandbox boundaries and manages processes it starts. Docker,
   arbitrary PID adoption, automatic cross-task reuse, reverse proxying,
@@ -46,6 +51,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- TESTED    Single-job stop uses the shared stop bound
 |-- TESTED    Single-job stop exits 1 when the wait ends in stopping, even with a broken stderr pipe
 |-- RELEASED  Portable skill leads with the ordinary managed preview workflow in v0.1.13
+|-- TESTED    v0.1.13 detached preview, handoff and stop in Freehand CLI on macOS arm64
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -77,6 +83,13 @@ separate historical series. Both fixes deployed on 2026-12-06. All 16 live
 files matched the build from `1e107c6`.
 [Live experiments](https://proclease.com/experiments/) ·
 [Website deployment](https://github.com/jaredchu/proclease/actions/runs/47605726449)
+
+**Freehand CLI.** On 2026-12-15, the v0.1.13 package passed discovery and
+explicit skill use in a trusted Freehand 0.1.5 project. A detached loopback
+preview survived the launching session's exit. A fresh session confirmed the
+original deadline, stopped the job by ID and verified port closure.
+[Setup](../README.md#install-in-freehand) ·
+[Recorded check and limits](agent-compatibility.md#freehand-cli-check)
 
 **v0.1.12 crates.io.** The crate was published from `crates-v0.1.12` on
 2026-12-03. That tag and the binary release tag both point to `c8dcb12`.
@@ -339,6 +352,7 @@ as separate release checks alongside the historical v0.1.9 trials.
 ## Canonical references
 
 - [Architecture and safety limits](architecture.md) · [Shared skill](../skills/proclease/SKILL.md)
+- [Freehand setup](../README.md#install-in-freehand) · [Agent compatibility](agent-compatibility.md)
 - [Verification and release history](verification.md) · [Release notes](releases/)
 - [Website deployment and canonical address](../website/README.md#canonical-url-and-redirects) ·
   [GitHub discovery](github-discovery.md). Search-ranking and traffic effects
@@ -346,6 +360,9 @@ as separate release checks alongside the historical v0.1.9 trials.
 
 ## Open questions
 
+- Exercise the ordinary preview workflow in Freehand as it is used in real
+  projects. Verify additional profiles and platforms before expanding the
+  Freehand support claims.
 - Early client exit can leave records unverified. In the tested strict Claude
   profile, private localhost also prevents cross-call HTTP access. The
   [compatibility matrix](agent-compatibility.md) retains four older unknown
