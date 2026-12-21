@@ -52,6 +52,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- TESTED    Single-job stop exits 1 when the wait ends in stopping, even with a broken stderr pipe
 |-- RELEASED  Portable skill leads with the ordinary managed preview workflow in v0.1.13
 |-- TESTED    v0.1.13 detached preview, handoff and stop in Freehand CLI on macOS arm64
+|-- LIMITED   Native Next.js 16.4.5 failed in both rechecked macOS sandboxes
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -90,6 +91,14 @@ preview survived the launching session's exit. A fresh session confirmed the
 original deadline, stopped the job by ID and verified port closure.
 [Setup](../README.md#install-in-freehand) ·
 [Recorded check and limits](agent-compatibility.md#freehand-cli-check)
+
+**December 21 recheck.** The [Freehand 0.1.6 handoff](agent-compatibility.md#freehand-cli-check)
+passed with the released v0.1.13 macOS arm64 archive, including an ordinary
+keyed retry. Neither [macOS profile](agent-compatibility.md#native-nextjs-recheck)
+met the Next.js polling retirement criteria. A separate local archive check packaged
+all five skill files from `a79d35b` with a build from `23892a2` and passed
+link and expiry checks. The [retirement check](../skills/proclease/references/nextjs-polling.md)
+is in source, not the v0.1.13 archive. Verify it in the next release artifact.
 
 **v0.1.12 crates.io.** The crate was published from `crates-v0.1.12` on
 2026-12-03. That tag and the binary release tag both point to `c8dcb12`.

@@ -25,6 +25,36 @@ limited to the disposable test directory. The interactive trust prompt,
 user-scope installation, Vite and Next.js, Linux client behavior, and the
 Freehand desktop and browser interfaces remain outside this check.
 
+On 2026-12-21, two fresh Freehand 0.1.6 CLI sessions repeated the Python
+preview check on macOS 27.2.1 arm64 with the checksum-verified v0.1.13
+archive and its project-local skill. In a disposable registry with a stable
+shell environment, the first session repeated the same keyed launch in a
+later call without `--reuse`. The retry returned `reused: true`. The registry
+held one job with the same ID, command PID and six-minute deadline. After that session exited,
+the second verified the HTTP marker and deadline, stopped the exact ID and
+confirmed `stopped` and a closed port. The host verified the same results.
+This does not test retries across different environments.
+
+## Native Next.js recheck
+
+On 2026-12-21, fresh macOS 27.2.1 arm64 fixtures used released ProcLease v0.1.13,
+Node 24.18.0 and Next.js 16.4.5 with default Turbopack. The [configured macOS
+profiles](#reproduce-the-profile-and-protocol) kept their sandbox grants.
+Neither `watchOptions.pollIntervalMs` nor `WATCHPACK_POLLING` was set.
+
+- **Codex CLI 0.179.0, workspace-write:** Turbopack panicked and could not
+  open its panic log. A separate run with `TMPDIR` inside a fresh project
+  reported `unable to start FSEvent stream` without extra sandbox permissions.
+- **Claude Code 2.1.346, strict Bash sandbox:** Turbopack reported
+  `unable to start FSEvent stream`.
+
+All three launches reported ready but exited with code 1 before the HTTP
+check could retrieve the initial marker. No edit was attempted. Exact-ID
+stop requests found already failed jobs; the host confirmed finalized
+`failed` records and closed ports. Keep [polling opt-in](../skills/proclease/references/nextjs-polling.md)
+for both profiles. These were native watcher checks, not new tests of the
+polling recipe.
+
 ## Earlier compatibility results
 
 Local observations on 2026-11-12: first with published ProcLease **0.1.7**,
