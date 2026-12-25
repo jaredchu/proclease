@@ -2220,15 +2220,31 @@ fn stop_waits_for_final_record_when_pid_context_stays_foreign() {
     }
 }
 
-fn supervisor_with_unreadable_launch_metadata(
+#[derive(Clone, Copy)]
+enum StopLaunch {
+    Readable,
+    Unreadable,
+}
+
+fn stop_supervisor(
     fixture: &Fixture,
     id: &str,
+    metadata: StopLaunch,
     shutdown: ForeignShutdown,
 ) -> thread::JoinHandle<()> {
-    let (mut record, _) = fixture.finished_template();
+    let (mut record, mut launch) = fixture.finished_template();
+    let launch_bytes = match metadata {
+        StopLaunch::Readable => {
+            launch["id"] = serde_json::json!(id);
+            launch["task"] = serde_json::json!("stop-fixture");
+            assert_eq!(launch["grace_ms"], 100);
+            serde_json::to_vec(&launch).unwrap()
+        }
+        StopLaunch::Unreadable => b"not json".to_vec(),
+    };
     for (field, value) in [
         ("id", serde_json::json!(id)),
-        ("task", serde_json::json!("unreadable-launch")),
+        ("task", serde_json::json!("stop-fixture")),
         ("state", serde_json::json!("running")),
         ("reason", Value::Null),
         ("exit_code", Value::Null),
@@ -2242,7 +2258,7 @@ fn supervisor_with_unreadable_launch_metadata(
         id,
         &[
             ("record.json", serde_json::to_vec(&record).unwrap()),
-            ("launch.json", b"not json".to_vec()),
+            ("launch.json", launch_bytes),
         ],
     );
     let dir = fixture.state.join(id);
@@ -2260,12 +2276,13 @@ fn supervisor_with_unreadable_launch_metadata(
 fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
     let fixture = Fixture::new();
     let id = "0000000000c5";
-    let supervisor = supervisor_with_unreadable_launch_metadata(
+    let supervisor = stop_supervisor(
         &fixture,
         id,
+        StopLaunch::Unreadable,
         ForeignShutdown::FinalizeAfter(Duration::from_millis(500)),
     );
-    let (ok, report) = fixture.bulk(&["--task", "unreadable-launch"]);
+    let (ok, report) = fixture.bulk(&["--task", "stop-fixture"]);
     supervisor.join().unwrap();
     assert!(ok, "{report}");
     assert_eq!(report["complete"], true);
@@ -2281,9 +2298,10 @@ fn bulk_stop_awaits_final_record_with_unreadable_launch_metadata() {
 fn single_stop_awaits_final_record_with_unreadable_launch_metadata() {
     let fixture = Fixture::new();
     let id = "0000000000c6";
-    let supervisor = supervisor_with_unreadable_launch_metadata(
+    let supervisor = stop_supervisor(
         &fixture,
         id,
+        StopLaunch::Unreadable,
         ForeignShutdown::FinalizeAfter(Duration::from_millis(500)),
     );
     let output = fixture.command(&["stop", id]).output().unwrap();
@@ -2302,9 +2320,10 @@ fn single_stop_awaits_final_record_with_unreadable_launch_metadata() {
 fn single_stop_reports_unverified_cleanup_with_unreadable_launch_metadata() {
     let fixture = Fixture::new();
     let id = "0000000000c7";
-    let supervisor = supervisor_with_unreadable_launch_metadata(
+    let supervisor = stop_supervisor(
         &fixture,
         id,
+        StopLaunch::Unreadable,
         ForeignShutdown::PastFinalizationWindow,
     );
     let output = fixture.command(&["stop", id]).output().unwrap();
@@ -2322,12 +2341,18 @@ fn single_stop_reports_unverified_cleanup_with_unreadable_launch_metadata() {
     assert!(output.stderr.is_empty(), "{output:?}");
 }
 
-fn single_stop_full_fallback(fixture: &Fixture, id: &str, command: &mut Command) -> Output {
+fn single_stop_timeout(
+    fixture: &Fixture,
+    id: &str,
+    command: &mut Command,
+    metadata: StopLaunch,
+) -> Output {
     let (acknowledgment, receipt) = mpsc::channel();
     let (finished, wait_for_finish) = mpsc::channel();
-    let supervisor = supervisor_with_unreadable_launch_metadata(
+    let supervisor = stop_supervisor(
         fixture,
         id,
+        metadata,
         ForeignShutdown::KeepEndpointOpen {
             acknowledgment,
             finished: wait_for_finish,
@@ -2347,10 +2372,17 @@ fn single_stop_full_fallback(fixture: &Fixture, id: &str, command: &mut Command)
     drop(finished);
     supervisor.join().unwrap();
 
-    assert!(
-        elapsed >= Duration::from_secs(12),
-        "returned after {elapsed:?}"
-    );
+    match metadata {
+        // The template's 100 ms grace plus 2 s, not the 12 s fallback.
+        StopLaunch::Readable => assert!(
+            (Duration::from_millis(2100)..Duration::from_secs(12)).contains(&elapsed),
+            "returned after {elapsed:?}"
+        ),
+        StopLaunch::Unreadable => assert!(
+            elapsed >= Duration::from_secs(12),
+            "returned after {elapsed:?}"
+        ),
+    }
     child.finish()
 }
 
@@ -2364,10 +2396,33 @@ fn assert_single_stop_timeout_message(output: &Output, id: &str) {
 }
 
 #[test]
+fn single_stop_exits_nonzero_after_stored_grace_while_stopping() {
+    let fixture = Fixture::new();
+    let id = "0000000000cf";
+    let output = single_stop_timeout(
+        &fixture,
+        id,
+        &mut fixture.command(&["stop", id]),
+        StopLaunch::Readable,
+    );
+    let result = parse(&output);
+    assert_eq!(result["job"]["id"], id, "{result}");
+    assert_eq!(result["job"]["state"], "stopping", "{result}");
+    assert_eq!(result["job"]["reason"], "requested", "{result}");
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_single_stop_timeout_message(&output, id);
+}
+
+#[test]
 fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
     let fixture = Fixture::new();
     let id = "0000000000c8";
-    let output = single_stop_full_fallback(&fixture, id, &mut fixture.command(&["stop", id]));
+    let output = single_stop_timeout(
+        &fixture,
+        id,
+        &mut fixture.command(&["stop", id]),
+        StopLaunch::Unreadable,
+    );
     let result = parse(&output);
     assert_eq!(result["job"]["id"], id, "{result}");
     assert_eq!(result["job"]["state"], "stopping", "{result}");
@@ -2380,10 +2435,11 @@ fn single_stop_waits_full_fallback_and_exits_nonzero_while_stopping() {
 fn single_stop_timeout_reports_human_output() {
     let fixture = Fixture::new();
     let id = "0000000000c9";
-    let output = single_stop_full_fallback(
+    let output = single_stop_timeout(
         &fixture,
         id,
         fixture.cli().args(["--color", "never", "stop", id]),
+        StopLaunch::Unreadable,
     );
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = std::str::from_utf8(&output.stdout).unwrap();
@@ -2427,7 +2483,7 @@ os.execv(sys.argv[1], sys.argv[1:])
         )
         .arg(cli.get_program())
         .args(cli.get_args());
-    let output = single_stop_full_fallback(&fixture, id, &mut command);
+    let output = single_stop_timeout(&fixture, id, &mut command, StopLaunch::Unreadable);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let result = parse(&output);
     assert_eq!(result["job"]["id"], id, "{result}");
