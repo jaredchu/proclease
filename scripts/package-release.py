@@ -3,8 +3,10 @@
 import argparse
 import hashlib
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
+import tempfile
 import tomllib
 
 parser = argparse.ArgumentParser()
@@ -18,8 +20,14 @@ assert subprocess.check_output([str(args.binary.resolve()), "--version"], text=T
 name = f"proclease-v{version}-{args.target}"
 args.output.mkdir(parents=True, exist_ok=True)
 archive = args.output / f"{name}.tar.gz"
-with tarfile.open(archive, "w:gz") as tar:
-    tar.add(args.binary, arcname=f"{name}/proclease")
+with tempfile.TemporaryDirectory() as tmp, tarfile.open(archive, "w:gz") as tar:
+    binary = args.binary
+    if args.target.endswith("-apple-darwin"):
+        # The Intel linker can leave the executable unsigned. Never modify Cargo output.
+        binary = Path(tmp) / "proclease"
+        shutil.copy(args.binary, binary)
+        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(binary)], check=True)
+    tar.add(binary, arcname=f"{name}/proclease")
     for source in ["LICENSE", "README.md", "skills/proclease"]:
         tar.add(repo / source, arcname=f"{name}/{source}", recursive=True)
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()

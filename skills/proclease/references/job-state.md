@@ -39,8 +39,11 @@ handoff.
   group absence is unverified, current builds allow up to the grace period
   (capped at 10 seconds) plus two seconds after the last state write before
   observing `unknown`. A lost endpoint or unreadable record is not confirmation
-  of termination. A v0.1.12 single-job stop exits nonzero if the observed final
-  state is `unknown`. Earlier clients can exit zero for it.
+  of termination. From v0.1.14, a single-job stop uses the 12-second fallback
+  when launch metadata is unreadable. If the wait ends in `stopping`, it
+  exits 1 and writes a timeout diagnostic to stderr. In JSON mode the job
+  record stays on stdout. An `unknown` result exits nonzero from v0.1.12.
+  Older clients can exit zero for these states.
 - `interrupted` with reason `supervision_lost` can indicate either lost
   supervision or confirmed absence without the usual final record. A known
   earlier boot or verified absence can establish termination without an exact

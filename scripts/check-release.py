@@ -80,6 +80,13 @@ def main():
                     anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
                     assert anchor in anchors, f"unresolved skill anchor {target} in {installed.name}"
         binary = package / "proclease"
+        if sys.platform == "darwin":
+            codesign = "/usr/bin/codesign"
+            subprocess.run([codesign, "--verify", "--strict", str(binary)], check=True)
+            info = subprocess.run([codesign, "--display", "--verbose", str(binary)],
+                                  check=True, capture_output=True, text=True)
+            if "Signature=adhoc" not in info.stderr.splitlines():
+                raise RuntimeError("expected an ad hoc macOS signature")
         print(subprocess.check_output([str(binary), "--version"], text=True).strip())
         marker = path / "started"
         # The command records its PID (kept across exec) only once it is running.
