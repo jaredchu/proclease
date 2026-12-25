@@ -40,11 +40,10 @@ skill. Other clients receive best-effort support. [Usage and support](../README.
 
 ```text
 Goal: a usable CLI and shared skill with verifiable releases
-|-- CANDIDATE v0.1.14 single-job stop diagnostics and fallback; not published
-|-- RELEASED  v0.1.13 on GitHub (prerelease); v0.1.12 on crates.io
-|-- DEPLOYED  v0.1.13 website and installer verified against the release commit
-|-- VERIFIED  Four v0.1.13 native archives and installer with signed build provenance
-|-- TESTED    Isolated v0.1.12 upgrade using the attested v0.1.13 macOS arm64 archive
+|-- RELEASED  v0.1.14 on GitHub (prerelease); v0.1.12 on crates.io
+|-- DEPLOYED  v0.1.14 website and installer verified against the merge commit
+|-- VERIFIED  Four v0.1.14 native archives and installer with signed build provenance
+|-- TESTED    Isolated upgrade using the attested v0.1.14 macOS arm64 archive
 |-- TESTED    Fresh v0.1.12 crates.io install and lease expiry on macOS arm64
 |-- TESTED    v0.1.11 beta smoke checks on two host CLI targets and macOS Codex
 |-- ON MAIN   Lifecycle and history fixes passed Rust and Website checks
@@ -99,7 +98,7 @@ keyed retry. Neither [macOS profile](agent-compatibility.md#native-nextjs-rechec
 met the Next.js polling retirement criteria. A separate local archive check packaged
 all five skill files from `a79d35b` with a build from `23892a2` and passed
 link and expiry checks. The [retirement check](../skills/proclease/references/nextjs-polling.md)
-is in source, not the v0.1.13 archive. Verify it in the next release artifact.
+was absent from the v0.1.13 archive and verified in all four v0.1.14 archives.
 
 **v0.1.12 crates.io.** The crate was published from `crates-v0.1.12` on
 2026-12-03. That tag and the binary release tag both point to `c8dcb12`.
@@ -359,9 +358,9 @@ The [upgrade and shutdown note](https://proclease.com/experiments/#v0113-upgrade
 summarizes the isolated macOS arm64 upgrade and the Ubuntu bulk-stop regression
 as separate release checks alongside the historical v0.1.9 trials.
 
-### v0.1.14 release candidate
+### v0.1.14 publication
 
-The [candidate notes](releases/v0.1.14.md) describe the single-job `stop`
+The [release notes](releases/v0.1.14.md) describe the single-job `stop`
 fixes since v0.1.13. On macOS arm64, a simulated supervisor acknowledged a
 stop but kept its socket open without finalizing. With readable launch
 metadata and a 100 ms grace, the verified v0.1.13 archive returned `stopping`
@@ -370,13 +369,21 @@ state with exit 1 and a timeout diagnostic. The new regression tests this
 separately from the 12-second fallback for unreadable metadata.
 
 The initial v0.1.14 [PR build](https://github.com/jaredchu/proclease/actions/runs/51731074195)
-had a linker signature on Apple Silicon but no signature on Intel. Package
-both macOS targets with explicit ad hoc signatures and verify them after
-extraction. This changes packaging only, not the stable signing requirement.
+had a linker signature on Apple Silicon but no signature on Intel. The
+release packages now use explicit ad hoc signatures on both macOS targets.
+Both passed strict verification after extraction. These are not Developer ID
+signatures or notarization.
 
-Keep the candidate pins off `main` until the four native builds, artifact
-checks and authorized publication in the [release procedure](releasing.md)
-are complete. Verify the polling retirement check in the tagged archives.
+Published the [experimental prerelease](https://github.com/jaredchu/proclease/releases/tag/v0.1.14)
+from `300196e` on 2026-12-25. The [tag workflow](https://github.com/jaredchu/proclease/actions/runs/51735396060)
+passed 50 unit and 77 lifecycle tests per native target. All four archives
+and the installer passed provenance verification against the workflow, tag
+and commit. The macOS arm64 package passed isolated upgrade, expiry and
+checksum rejection checks. All ten anonymous downloads matched the draft.
+
+[PR #17](https://github.com/jaredchu/proclease/pull/17) merged after publication
+at `d2383eb` with the same tree as the tag. All 16 [deployed files](https://github.com/jaredchu/proclease/actions/runs/51738527325)
+matched that commit, including the installer.
 
 ## Canonical references
 
