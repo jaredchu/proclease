@@ -369,6 +369,11 @@ and exit 0 after about 2.1 seconds. The post-tag source returned the same
 state with exit 1 and a timeout diagnostic. The new regression tests this
 separately from the 12-second fallback for unreadable metadata.
 
+The initial v0.1.14 [PR build](https://github.com/jaredchu/proclease/actions/runs/51731074195)
+had a linker signature on Apple Silicon but no signature on Intel. Package
+both macOS targets with explicit ad hoc signatures and verify them after
+extraction. This changes packaging only, not the stable signing requirement.
+
 Keep the candidate pins off `main` until the four native builds, artifact
 checks and authorized publication in the [release procedure](releasing.md)
 are complete. Verify the polling retirement check in the tagged archives.
