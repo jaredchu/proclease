@@ -40,6 +40,7 @@ skill. Other clients receive best-effort support. [Usage and support](../README.
 
 ```text
 Goal: a usable CLI and shared skill with verifiable releases
+|-- CANDIDATE v0.1.14 single-job stop diagnostics and fallback; not published
 |-- RELEASED  v0.1.13 on GitHub (prerelease); v0.1.12 on crates.io
 |-- DEPLOYED  v0.1.13 website and installer verified against the release commit
 |-- VERIFIED  Four v0.1.13 native archives and installer with signed build provenance
@@ -357,6 +358,20 @@ and all five skill files in an isolated macOS arm64 setup.
 The [upgrade and shutdown note](https://proclease.com/experiments/#v0113-upgrade-and-shutdown)
 summarizes the isolated macOS arm64 upgrade and the Ubuntu bulk-stop regression
 as separate release checks alongside the historical v0.1.9 trials.
+
+### v0.1.14 release candidate
+
+The [candidate notes](releases/v0.1.14.md) describe the single-job `stop`
+fixes since v0.1.13. On macOS arm64, a simulated supervisor acknowledged a
+stop but kept its socket open without finalizing. With readable launch
+metadata and a 100 ms grace, the verified v0.1.13 archive returned `stopping`
+and exit 0 after about 2.1 seconds. The post-tag source returned the same
+state with exit 1 and a timeout diagnostic. The new regression tests this
+separately from the 12-second fallback for unreadable metadata.
+
+Keep the candidate pins off `main` until the four native builds, artifact
+checks and authorized publication in the [release procedure](releasing.md)
+are complete. Verify the polling retirement check in the tagged archives.
 
 ## Canonical references
 
