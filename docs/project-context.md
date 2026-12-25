@@ -40,6 +40,7 @@ skill. Other clients receive best-effort support. [Usage and support](../README.
 
 ```text
 Goal: a usable CLI and shared skill with verifiable releases
+|-- CANDIDATE v0.1.14 single-job stop diagnostics and fallback; not published
 |-- RELEASED  v0.1.13 on GitHub (prerelease); v0.1.12 on crates.io
 |-- DEPLOYED  v0.1.13 website and installer verified against the release commit
 |-- VERIFIED  Four v0.1.13 native archives and installer with signed build provenance
@@ -52,6 +53,7 @@ Goal: a usable CLI and shared skill with verifiable releases
 |-- TESTED    Single-job stop exits 1 when the wait ends in stopping, even with a broken stderr pipe
 |-- RELEASED  Portable skill leads with the ordinary managed preview workflow in v0.1.13
 |-- TESTED    v0.1.13 detached preview, handoff and stop in Freehand CLI on macOS arm64
+|-- LIMITED   Native Next.js 16.4.5 failed in both rechecked macOS sandboxes
 |-- TESTED    v0.1.9 lifecycle on native macOS arm64 and Linux x86_64
 `-- LIMITED   Restricted Linux profiles and whole-client exit
 ```
@@ -90,6 +92,14 @@ preview survived the launching session's exit. A fresh session confirmed the
 original deadline, stopped the job by ID and verified port closure.
 [Setup](../README.md#install-in-freehand) ·
 [Recorded check and limits](agent-compatibility.md#freehand-cli-check)
+
+**December 21 recheck.** The [Freehand 0.1.6 handoff](agent-compatibility.md#freehand-cli-check)
+passed with the released v0.1.13 macOS arm64 archive, including an ordinary
+keyed retry. Neither [macOS profile](agent-compatibility.md#native-nextjs-recheck)
+met the Next.js polling retirement criteria. A separate local archive check packaged
+all five skill files from `a79d35b` with a build from `23892a2` and passed
+link and expiry checks. The [retirement check](../skills/proclease/references/nextjs-polling.md)
+is in source, not the v0.1.13 archive. Verify it in the next release artifact.
 
 **v0.1.12 crates.io.** The crate was published from `crates-v0.1.12` on
 2026-12-03. That tag and the binary release tag both point to `c8dcb12`.
@@ -348,6 +358,25 @@ and all five skill files in an isolated macOS arm64 setup.
 The [upgrade and shutdown note](https://proclease.com/experiments/#v0113-upgrade-and-shutdown)
 summarizes the isolated macOS arm64 upgrade and the Ubuntu bulk-stop regression
 as separate release checks alongside the historical v0.1.9 trials.
+
+### v0.1.14 release candidate
+
+The [candidate notes](releases/v0.1.14.md) describe the single-job `stop`
+fixes since v0.1.13. On macOS arm64, a simulated supervisor acknowledged a
+stop but kept its socket open without finalizing. With readable launch
+metadata and a 100 ms grace, the verified v0.1.13 archive returned `stopping`
+and exit 0 after about 2.1 seconds. The post-tag source returned the same
+state with exit 1 and a timeout diagnostic. The new regression tests this
+separately from the 12-second fallback for unreadable metadata.
+
+The initial v0.1.14 [PR build](https://github.com/jaredchu/proclease/actions/runs/51731074195)
+had a linker signature on Apple Silicon but no signature on Intel. Package
+both macOS targets with explicit ad hoc signatures and verify them after
+extraction. This changes packaging only, not the stable signing requirement.
+
+Keep the candidate pins off `main` until the four native builds, artifact
+checks and authorized publication in the [release procedure](releasing.md)
+are complete. Verify the polling retirement check in the tagged archives.
 
 ## Canonical references
 

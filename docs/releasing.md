@@ -59,6 +59,11 @@ instance and stored by GitHub's attestations API; the draft job alone holds
 `id-token: write` and `attestations: write`.
 
 Release archives include `proclease`, the portable skill, README and MIT license.
+Both macOS targets explicitly ad hoc sign a temporary copy of the binary.
+The archive check verifies the extracted signature and its ad hoc type before
+executing the smoke test. This is not proof of publisher identity. Replace this
+step and its matching check together if adopting Developer ID signing.
+
 The packaging checks use Python 3.12 or newer, supplied in CI; users do not need
 Python or Rust for binary installation. macOS Developer ID signing/notarization
 and Homebrew distribution are not configured. Before promoting a stable macOS

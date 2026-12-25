@@ -76,12 +76,13 @@ revived. Avoid renewal loops.
 
 Stop jobs started solely for verification before completing the task. For other
 jobs, confirm cleanup is within the user's request. Stop the specific managed ID
-with `proclease stop JOB_ID --json` and inspect its state. Exit zero can still
-return `stopping`, or `unknown` on clients older than v0.1.12. Use a bounded
-`list --all --json` check of the same ID to confirm its terminal outcome. Report
-pending or unverified cleanup when the
-record remains `stopping` or `unknown`, the control endpoint is unavailable, or
-warnings leave that job's outcome uncertain. Never signal PIDs copied from state.
+with `proclease stop JOB_ID --json` and inspect the record even on a nonzero
+exit. From v0.1.14 a timeout in `stopping` exits 1; older clients can exit 0.
+The same exit-status change for `unknown` dates to v0.1.12. Recheck the same
+ID with `proclease list --all --json` for a bounded time. Report cleanup as
+pending or unverified if the job remains `stopping` or `unknown`, the control
+endpoint is unavailable, or warnings leave the outcome uncertain. Never signal
+PIDs copied from state.
 For pending or uncertain states, older clients and supervisors, retention and
 resource diagnosis, see [job state and diagnostics](references/job-state.md).
 
